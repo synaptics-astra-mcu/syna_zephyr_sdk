@@ -1,0 +1,62 @@
+# Copyright (C) 2026 Synaptics Incorporated. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+if SOC_SRW1500
+
+config SRW1500_SRAM_BUILD
+	bool "Default to SRAM loading through ROM UART"
+	depends on BOARD_SRW1500_RDK_SRW1500_NS
+	default y
+	help
+	  Build standalone Secure Zephyr MCUboot and the TF-M/Zephyr SRAM image.
+	  Disable this option for XIP builds.
+
+config SRW1500_SRAM_RECOVERY_SDIO
+	bool "Use SDIO Function 1 for MCUboot application recovery"
+	depends on BOARD_SRW1500_RDK_SRW1500_NS && SRW1500_SRAM_BUILD
+	default n
+	help
+	  Use the existing Function 1 shared-memory protocol for MCUboot SMP
+	  application recovery after MCUboot has been loaded by the selected
+	  SPK/APBL boot flow.
+
+choice BOOTLOADER
+	default BOOTLOADER_MCUBOOT
+endchoice
+
+if BOOTLOADER_MCUBOOT
+
+choice MCUBOOT_MODE
+	default MCUBOOT_MODE_SINGLE_APP
+endchoice
+
+choice BOOT_SIGNATURE_TYPE
+	prompt "MCUboot signature type"
+	default BOOT_SIGNATURE_TYPE_NONE
+
+config BOOT_SIGNATURE_TYPE_NONE
+	bool "None"
+
+config BOOT_SIGNATURE_TYPE_RSA
+	bool "RSA"
+
+config BOOT_SIGNATURE_TYPE_ECDSA_P256
+	bool "ECDSA P-256"
+
+endchoice
+
+endif # BOOTLOADER_MCUBOOT
+
+config BOOT_SIGNATURE_KEY_FILE
+	default "$(ZEPHYR_BASE)/../modules/tee/tf-m/trusted-firmware-m/bl2/ext/mcuboot/root-EC-P256.pem" if SRW1500_SRAM_BUILD && BOOT_SIGNATURE_TYPE_ECDSA_P256
+
+config SRW1500_CMAKE_TRACE
+        bool "Write a CMake trace of every image configure step"
+        help
+          Runs the configure step of the application and of MCUboot with
+          --trace-expand and writes <build dir>/<image>/cmaketrace_<image>.txt.
+          Takes effect when the images are reconfigured, for example after
+          --pristine. The TF-M (Secure) trace has its own option,
+          CONFIG_SRW1500_TFM_CMAKE_TRACE.
+
+endif # SOC_SRW1500

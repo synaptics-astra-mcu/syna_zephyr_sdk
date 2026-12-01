@@ -1,0 +1,102 @@
+/*
+ * Copyright (c) 2026 Synaptics, Inc.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/ {
+	vcc_emmc: regulator-vcc-emmc {
+		compatible = "regulator-fixed";
+
+		regulator-name = "EMMC Vcc";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		regulator-always-on;
+	};
+
+	vccq_emmc: regulator-vccq-emmc {
+		compatible = "regulator-fixed";
+
+		regulator-name = "EMMC VccQ";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		regulator-always-on;
+	};
+
+	vcc_sdhci1: regulator-vcc-sdhci1 {
+		compatible = "regulator-fixed";
+
+		regulator-name = "SDHCI1 Vcc";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		enable-gpios = <&gpio_exp1 2 GPIO_ACTIVE_HIGH>;
+	};
+
+	vccq_sdhci1: regulator-vccq-sdhci1 {
+		compatible = "regulator-fixed";
+
+		regulator-name = "SDHCI1 VccQ";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		regulator-always-on;
+	};
+
+	vcc_sdhci2: regulator-vcc-sdhci2 {
+		compatible = "regulator-fixed";
+
+		regulator-name = "SD Vcc";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		enable-gpios = <&gpio_exp1 7 GPIO_ACTIVE_HIGH>;
+	};
+
+	vccq_sdhci2: regulator-vccq-sdhci2 {
+		compatible = "regulator-gpio";
+
+		regulator-name = "SD VccQ";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <3300000>;
+		gpios = <&gpio_exp0 0 GPIO_ACTIVE_HIGH>;
+		states = <1800000 1>, <3300000 0>;
+	};
+};
+
+&emmc0 {
+	pinctrl-0 = <>;
+	pinctrl-names = "default";
+	vmmc-supply = <&vcc_emmc>;
+	vmmcq-supply = <&vccq_emmc>;
+	status = "okay";
+
+	mmc {
+		compatible = "zephyr,mmc-disk";
+		disk-name = "EMMC";
+		status = "okay";
+	};
+};
+
+&sdhci1 {
+	pinctrl-0 = <>;
+	pinctrl-names = "default";
+	vmmc-supply = <&vcc_sdhci1>;
+	vmmcq-supply = <&vccq_sdhci1>;
+	status = "okay";
+	// bus-width 4
+};
+
+&sdhci2 {
+	pinctrl-0 = <&sdio2_cmd &sdio2_clk &sdio2_dat0
+		     &sdio2_dat1 &sdio2_dat2 &sdio2_dat3
+		     &sdio2_cdn_b>;
+	pinctrl-names = "default";
+	vmmc-supply = <&vcc_sdhci2>;
+	vmmcq-supply = <&vccq_sdhci2>;
+	status = "okay";
+	// bus-width 4
+
+	sd {
+		compatible = "zephyr,sdmmc-disk";
+		disk-name = "SD";
+		status = "okay";
+	};
+};

@@ -1,0 +1,19 @@
+# Copyright (c) 2026 Synaptics Incorporated
+# SPDX-License-Identifier: Apache-2.0
+
+config BOARD_SRW1500_RDK
+	select SOC_SRW1500
+
+config DATAPATH_ITCM
+	bool "Place networking datapath hot paths in ITCM"
+	default n
+	depends on BOARD_SRW1500_RDK && XIP
+	depends on DT_HAS_ARM_ITCM_ENABLED
+	depends on WIFI && NETWORKING && NET_NATIVE
+	depends on WIFI_USE_NATIVE_NETWORKING
+	help
+	  Place native networking and kernel allocation/synchronization hot
+	  paths in instruction TCM instead of external flash. Source-built
+	  network drivers can also enable their platform-selected datapath
+	  sections. This consumes ITCM without changing packet processing,
+	  priorities, checksums or ownership.

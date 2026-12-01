@@ -1,0 +1,68 @@
+# Copyright (c) 2026 Synaptics Incorporated
+# SPDX-License-Identifier: Apache-2.0
+
+# These options are consumed by the TF-M (Secure) build, not by Zephyr itself:
+# boards/syna/astra_sr/srw1500/CMakeLists.txt forwards them as -DSRW1500_APPCRYPTO*
+# to TF-M, whose platform/ext/target/synaptics/srw1500/appcrypto.cmake acts on them.
+
+menuconfig SRW1500_TFM_APPCRYPTO
+        bool "Route TF-M crypto services to the SRW1500 AppCrypto (BCM) engine"
+        depends on SOC_SRW1500 && BUILD_WITH_TFM
+        select TFM_PARTITION_CRYPTO
+        help
+          Builds the TF-M crypto partition with Mbed TLS ALT hooks that call the
+          AppCrypto hardware, so PSA Crypto calls made by this Non-Secure image
+          are executed by the engine in the Secure world. AppCrypto is never
+          mapped to the Non-Secure world.
+
+if SRW1500_TFM_APPCRYPTO
+
+config SRW1500_TFM_APPCRYPTO_AES
+        bool "AES (ECB/CBC in hardware, CTR/CFB/OFB on top of ECB)"
+        help
+          Enables hardware acceleration for AES cryptographic operations.
+          ECB and CBC modes are natively accelerated by the ROM library.
+          Other modes (CTR, CFB, OFB) are constructed in software using
+          the hardware-accelerated ECB mode as a primitive.
+
+config SRW1500_TFM_APPCRYPTO_SHA256
+        bool "SHA-256/224 (one hash context active at a time)"
+        help
+          Enables hardware acceleration for SHA-224 and SHA-256 hashing.
+          Note that the underlying hardware engine supports only one active
+          hash context at any given time.
+
+config SRW1500_TFM_APPCRYPTO_TRNG
+        bool "TRNG as Mbed TLS entropy source for psa_generate_random()"
+        help
+          Routes the True Random Number Generator (TRNG) hardware to seed
+          the Secure world's Mbed TLS DRBG. When this is enabled, the TRNG
+          hardware is revoked from the Non-Secure world. The Non-Secure
+          Zephyr 'zephyr,entropy' device must then be configured to use
+          the PSA RNG (psa_rng node) to proxy random requests to TF-M.
+
+config SRW1500_TFM_APPCRYPTO_TRACE
+        bool "Print every AppCrypto operation from the TF-M secure world"
+        help
+          The crypto partition prints "[appcrypto] ..." lines through the TF-M
+          partition log, which works at any isolation level. They go out on
+          UART0, which is the Non-Secure console, so they interleave with the
+          shell output. Also routes the other TF-M logs to UART0.
+
+endif # SRW1500_TFM_APPCRYPTO
+
+config SRW1500_TFM_REQ_TRACE
+        bool "Print a line when a request reaches a TF-M partition"
+        depends on SOC_SRW1500 && BUILD_WITH_TFM
+        help
+          Each partition prints "[TFM][<PARTITION>] client=.. type=.." (crypto
+          prints the PSA function id as fid). Output is on UART0, shared with the
+          Non-Secure console. Useful for verifying NS -> S IPC routing.
+
+config SRW1500_TFM_CMAKE_TRACE
+        bool "Write a CMake trace of the TF-M (Secure) configure step"
+        depends on SOC_SRW1500 && BUILD_WITH_TFM
+        help
+          Passes --trace-expand to the TF-M configure and writes
+          <app build dir>/cmaketrace_tfm.txt. Takes effect when TF-M is
+          reconfigured, for example after a pristine build.

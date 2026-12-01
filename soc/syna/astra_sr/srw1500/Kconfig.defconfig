@@ -1,0 +1,22 @@
+# Copyright (c) 2026 Synaptics Incorporated
+# SPDX-License-Identifier: Apache-2.0
+
+if SOC_SRW1500
+
+config TFM_BOARD
+    default "synaptics/srw1500"
+
+config BUILD_WITH_TFM
+    default y if TRUSTED_EXECUTION_NONSECURE
+
+config FLASH_BASE_ADDRESS
+    default 0x28000000 if XIP && TRUSTED_EXECUTION_NONSECURE
+    default 0x38000000 if XIP
+
+config SRAM_BASE_ADDRESS
+    default 0x32010000 if XIP && !TRUSTED_EXECUTION_NONSECURE
+
+config CPU_HAS_CUSTOM_FIXED_SOC_MPU_REGIONS
+    default y if TRUSTED_EXECUTION_NONSECURE && !XIP
+
+endif # SOC_SRW1500

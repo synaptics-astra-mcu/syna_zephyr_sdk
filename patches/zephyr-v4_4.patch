@@ -1,0 +1,252 @@
+diff --git a/boards/syna/sr100/board.yml b/boards/syna/sr100/board.yml
+deleted file mode 100644
+index 6758b0e02fc..00000000000
+--- a/boards/syna/sr100/board.yml
++++ /dev/null
+@@ -1,6 +0,0 @@
+-boards:
+-  - name: sr100_rdk
+-    full_name: SR100 RDK
+-    vendor: syna
+-    socs:
+-      - name: sr100
+diff --git a/drivers/clock_control/clock_control_syna_sr100.c b/drivers/clock_control/clock_control_syna_sr100.c
+index b8fffe8e19d..aa9a19d2960 100644
+--- a/drivers/clock_control/clock_control_syna_sr100.c
++++ b/drivers/clock_control/clock_control_syna_sr100.c
+@@ -11,7 +11,6 @@
+ 
+ #define DT_DRV_COMPAT syna_sr100_clock
+ 
+-#define PLL0_RATE CONFIG_SYS_CLOCK_HW_CYCLES_PER_SEC
+ #define CLK_ENABLE1 0x0
+ 
+ #define DIV_EN    (1 << 2)
+@@ -29,6 +28,7 @@
+ 
+ struct clock_control_syna_config {
+ 	mem_addr_t regs;
++	uint32_t perif_rate;
+ };
+ 
+ static inline uint32_t syna_clk_read(const struct clock_control_syna_config *config, mm_reg_t addr)
+@@ -45,7 +45,7 @@ static inline void syna_clk_write(const struct clock_control_syna_config *config
+ static int syna_clk_set_rate(const struct device *dev, uint32_t id, uint32_t rate)
+ {
+ 	const struct clock_control_syna_config *config = dev->config;
+-	uint32_t parent_rate = PLL0_RATE;
++	uint32_t parent_rate = config->perif_rate;
+ 	uint32_t offset = GET_CGL_REG(id);
+ 	uint32_t divider = 0;
+ 	uint32_t value;
+@@ -84,7 +84,7 @@ static uint32_t syna_clk_get_rate(const struct device *dev, uint32_t id)
+ {
+ 	const struct clock_control_syna_config *config = dev->config;
+ 	uint32_t offset = GET_CGL_REG(id);
+-	uint32_t parent_rate = PLL0_RATE;
++	uint32_t parent_rate = config->perif_rate;
+ 	uint32_t divider = 1;
+ 	uint32_t value;
+ 
+@@ -221,6 +221,7 @@ static DEVICE_API(clock_control, syna_clkctrl_api) = {
+ 
+ static const struct clock_control_syna_config syna_config = {
+ 	.regs = DT_INST_REG_ADDR(0),
++	.perif_rate = DT_INST_PROP_OR(0, perif_rate, CONFIG_SYS_CLOCK_HW_CYCLES_PER_SEC),
+ };
+ 
+ static int syna_clkctrl_init(const struct device *dev)
+diff --git a/dts/bindings/clock/syna,sr100-clock.yaml b/dts/bindings/clock/syna,sr100-clock.yaml
+index 1c55748f1e1..5e0be740e6a 100644
+--- a/dts/bindings/clock/syna,sr100-clock.yaml
++++ b/dts/bindings/clock/syna,sr100-clock.yaml
+@@ -14,5 +14,10 @@ properties:
+   "#clock-cells":
+     const: 1
+ 
++  perif-rate:
++    type: int
++    description: |
++      Clock rate of peripherals
++
+ clock-cells:
+   - clkid
+diff --git a/soc/syna/sr100/Kconfig b/soc/syna/sr100/Kconfig
+deleted file mode 100644
+index 4c867011452..00000000000
+--- a/soc/syna/sr100/Kconfig
++++ /dev/null
+@@ -1,24 +0,0 @@
+-# Copyright (c) 2025 Synaptics, Inc.
+-# SPDX-License-Identifier: Apache-2.0
+-
+-config SOC_SR100
+-	select ARM
+-	select ARM_MPU
+-	select CLOCK_CONTROL
+-	select CPU_CORTEX_M55
+-	select DYNAMIC_INTERRUPTS
+-	select CPU_CORTEX_M_HAS_SYSTICK
+-	select CPU_CORTEX_M_HAS_DWT
+-	select CPU_HAS_ARM_MPU
+-	select CPU_HAS_ARM_SAU
+-	select CPU_HAS_DCACHE
+-	select CPU_HAS_ICACHE
+-	select CPU_HAS_FPU
+-	select UART_NS16550_ACCESS_WORD_ONLY if UART_NS16550
+-	select SERIAL_SUPPORT_ASYNC
+-	select HAS_CMSIS_CORE
+-	select SOC_EARLY_INIT_HOOK
+-	select RESET
+-
+-config SOC_PART_NUMBER
+-	default "SR100" if SOC_SR100
+diff --git a/soc/syna/sr100/soc.yml b/soc/syna/sr100/soc.yml
+deleted file mode 100644
+index 01428376f2f..00000000000
+--- a/soc/syna/sr100/soc.yml
++++ /dev/null
+@@ -1,4 +0,0 @@
+-series:
+-- name: sr1xx
+-  socs:
+-  - name: sr100
+diff --git a/modules/hostap/src/supp_api.c b/modules/hostap/src/supp_api.c
+index 756ac507b68..4fe21f969bb 100644
+--- a/modules/hostap/src/supp_api.c
++++ b/modules/hostap/src/supp_api.c
+@@ -1486,7 +1486,9 @@ int supplicant_status(const struct device *dev, struct wifi_iface_status *status
+ 		key_mgmt = ssid->key_mgmt;
+ 		sae_pwe = wpa_s->conf->sae_pwe;
+ 		os_memcpy(status->bssid, wpa_s->bssid, WIFI_MAC_ADDR_LEN);
+-		status->band = wpas_band_to_zephyr(wpas_freq_to_band(wpa_s->assoc_freq));
++		/* Radio-work bands group 6 GHz with 5 GHz; report the actual link band. */
++		status->band = is_6ghz_freq(wpa_s->assoc_freq) ? WIFI_FREQ_BAND_6_GHZ :
++			wpas_band_to_zephyr(wpas_freq_to_band(wpa_s->assoc_freq));
+ 		status->wpa3_ent_type = wpas_key_mgmt_to_zephyr_wpa3_ent(key_mgmt);
+ 		status->security = wpas_key_mgmt_to_zephyr(0, ssid, key_mgmt, proto, sae_pwe);
+ 		status->mfp = get_mfp(ssid->ieee80211w);
+diff --git a/drivers/serial/uart_ns16550.c b/drivers/serial/uart_ns16550.c
+--- a/drivers/serial/uart_ns16550.c
++++ b/drivers/serial/uart_ns16550.c
+@@ -45,7 +45,9 @@
+ LOG_MODULE_REGISTER(uart_ns16550, CONFIG_UART_LOG_LEVEL);
+ 
+ #define UART_NS16550_PCP_ENABLED DT_ANY_INST_HAS_PROP_STATUS_OKAY(pcp)
+-#define UART_NS16550_DLF_ENABLED DT_ANY_INST_HAS_PROP_STATUS_OKAY(dlf)
++#define UART_NS16550_DLF_AUTO_ENABLED DT_ANY_INST_HAS_PROP_STATUS_OKAY(dlf_bits)
++#define UART_NS16550_DLF_ENABLED \
++	(DT_ANY_INST_HAS_PROP_STATUS_OKAY(dlf) || UART_NS16550_DLF_AUTO_ENABLED)
+ #define UART_NS16550_DMAS_ENABLED DT_ANY_INST_HAS_PROP_STATUS_OKAY(dmas)
+ 
+ #if DT_ANY_INST_ON_BUS_STATUS_OKAY(pcie)
+@@ -339,6 +341,9 @@
+ 		uint32_t port;
+ 	};
+ 	uint32_t sys_clk_freq;
++#if UART_NS16550_DLF_AUTO_ENABLED
++	uint8_t dlf_bits;
++#endif
+ 	const struct device *clock_dev;
+ 	clock_control_subsys_t clock_subsys;
+ #if defined(CONFIG_UART_INTERRUPT_DRIVEN) || defined(CONFIG_UART_ASYNC_API)
+@@ -559,7 +564,7 @@
+ 	return -1;
+ }
+ 
+-static void set_baud_rate(const struct device *dev, uint32_t baud_rate, uint32_t pclk)
++static int set_baud_rate(const struct device *dev, uint32_t baud_rate, uint32_t pclk)
+ {
+ 	struct uart_ns16550_dev_data * const dev_data = dev->data;
+ 	const struct uart_ns16550_dev_config * const dev_cfg = dev->config;
+@@ -567,11 +572,28 @@
+ 	uint8_t lcr_cache;
+ 
+ 	if ((baud_rate != 0U) && (pclk != 0U)) {
++#if UART_NS16550_DLF_AUTO_ENABLED
++		if (dev_cfg->dlf_bits != 0U) {
++			/* Round the complete divider before splitting its integer/fraction. */
++			uint64_t scaled = DIV_ROUND_CLOSEST((uint64_t)pclk << dev_cfg->dlf_bits,
++							  (uint64_t)baud_rate << 4);
++			uint64_t integer = scaled >> dev_cfg->dlf_bits;
++
++			if ((integer == 0U) || (integer > UINT16_MAX)) {
++				return -EINVAL;
++			}
++			divisor = (uint32_t)integer;
++			dev_data->dlf = scaled & BIT_MASK(dev_cfg->dlf_bits);
++			ns16550_outbyte(dev_cfg, DLF(dev), dev_data->dlf);
++		} else
++#endif
++		{
+ #ifdef CONFIG_UART_NS16550_ITE_HIGH_SPEED_BAUDRATE
+-		divisor = get_ite_uart_baudrate_divisor(dev, baud_rate, pclk);
++			divisor = get_ite_uart_baudrate_divisor(dev, baud_rate, pclk);
+ #else
+-		divisor = get_uart_baudrate_divisor(dev, baud_rate, pclk);
+-#endif
++			divisor = get_uart_baudrate_divisor(dev, baud_rate, pclk);
++#endif
++		}
+ 		/* set the DLAB to access the baud rate divisor registers */
+ 		lcr_cache = ns16550_inbyte(dev_cfg, LCR(dev));
+ 		ns16550_outbyte(dev_cfg, LCR(dev), LCR_DLAB | lcr_cache);
+@@ -583,6 +605,8 @@
+ 
+ 		dev_data->uart_config.baudrate = baud_rate;
+ 	}
++
++	return 0;
+ }
+ 
+ static int uart_ns16550_configure(const struct device *dev,
+@@ -652,7 +676,10 @@
+ 		}
+ 	}
+ 
+-	set_baud_rate(dev, cfg->baudrate, pclk);
++	ret = set_baud_rate(dev, cfg->baudrate, pclk);
++	if (ret != 0) {
++		goto out;
++	}
+ 
+ 	/* Local structure to hold temporary values to pass to ns16550_outbyte() */
+ 	struct uart_config uart_cfg;
+@@ -1496,8 +1523,7 @@
+ 
+ 	switch (ctrl) {
+ 	case UART_LINE_CTRL_BAUD_RATE:
+-		set_baud_rate(dev, val, pclk);
+-		return 0;
++		return set_baud_rate(dev, val, pclk);
+ 
+ 	case UART_LINE_CTRL_RTS:
+ 	case UART_LINE_CTRL_DTR:
+@@ -2072,6 +2098,8 @@
+ 
+ 
+ #define UART_NS16550_COMMON_DEV_CFG_INITIALIZER(n)                                   \
++		IF_ENABLED(UART_NS16550_DLF_AUTO_ENABLED,                            \
++			(.dlf_bits = DT_INST_PROP_OR(n, dlf_bits, 0),))              \
+ 		COND_CODE_1(DT_INST_NODE_HAS_PROP(n, clock_frequency), (             \
+ 				.sys_clk_freq = DT_INST_PROP(n, clock_frequency),    \
+ 				.clock_dev = NULL,                                   \
+diff --git a/dts/bindings/serial/ns16550.yaml b/dts/bindings/serial/ns16550.yaml
+--- a/dts/bindings/serial/ns16550.yaml
++++ b/dts/bindings/serial/ns16550.yaml
+@@ -18,6 +18,15 @@
+     type: int
+     description: divisor latch fraction (DLF, if supported)
+ 
++  dlf-bits:
++    type: int
++    enum: [1, 2, 3, 4, 5, 6, 7, 8]
++    description: |
++      Number of fractional divisor bits implemented by the UART. When set,
++      calculate the integer divisor and DLF together from the requested baud
++      rate instead of using the fixed dlf value. Requires a DLF register with
++      a fractional step of 1 / (2 ** dlf-bits).
++
+   io-mapped:
+     type: boolean
+     description: specify registers are IO mapped or memory mapped

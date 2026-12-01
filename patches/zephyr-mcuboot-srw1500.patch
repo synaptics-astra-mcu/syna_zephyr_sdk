@@ -1,0 +1,794 @@
+diff --git a/boot/boot_serial/src/boot_serial.c b/boot/boot_serial/src/boot_serial.c
+index 9b4e689b..e9542460 100644
+--- a/boot/boot_serial/src/boot_serial.c
++++ b/boot/boot_serial/src/boot_serial.c
+@@ -168,6 +168,9 @@ static char dec_buf[MCUBOOT_SERIAL_MAX_RECEIVE_SIZE + 1];
+ const struct boot_uart_funcs *boot_uf;
+ static struct nmgr_hdr *bs_hdr;
+ static bool bs_entry;
++#ifdef CONFIG_SRW1500_SRAM_RECOVERY
++static bool sram_upload_complete;
++#endif
+ 
+ static char bs_obuf[BOOT_SERIAL_OUT_MAX];
+ 
+@@ -967,6 +970,12 @@ bs_upload(char *buf, int len)
+ 
+     /* Use image number only from packet with offset == 0. */
+     if (img_chunk_off == 0) {
++#ifdef CONFIG_SRW1500_SRAM_RECOVERY
++        sram_upload_complete = false;
++        if (img_num_tmp != UINT_MAX && img_num_tmp != 0) {
++            goto out_invalid_data;
++        }
++#endif
+         if (img_num_tmp != UINT_MAX) {
+             img_num = img_num_tmp;
+         } else {
+@@ -1179,6 +1188,9 @@ bs_upload(char *buf, int len)
+                 BOOT_LOG_ERR("Error %d post upload hook", rc);
+                 goto out;
+             }
++#ifdef CONFIG_SRW1500_SRAM_RECOVERY
++            sram_upload_complete = true;
++#endif
+         }
+     } else {
+ out_invalid_data:
+@@ -1271,6 +1283,12 @@ out:
+ static void
+ bs_reset(char *buf, int len)
+ {
++#ifdef CONFIG_SRW1500_SRAM_RECOVERY
++    if (!sram_upload_complete) {
++        bs_rc_rsp(MGMT_ERR_EBUSY);
++        return;
++    }
++#endif
+     int rc = BOOT_HOOK_CALL(boot_reset_request_hook, 0, false);
+     if (rc == BOOT_RESET_REQUEST_HOOK_BUSY) {
+ 	rc = MGMT_ERR_EBUSY;
+@@ -1290,7 +1308,12 @@ bs_reset(char *buf, int len)
+ #else
+         k_busy_wait(250000);
+ #endif
++#ifdef CONFIG_SRW1500_SRAM_RECOVERY
++        extern void srw1500_sram_recovery_boot(void);
++        srw1500_sram_recovery_boot();
++#else
+         sys_reboot(SYS_REBOOT_COLD);
++#endif
+ #elif __ESPRESSIF__
+         esp_rom_delay_us(250000);
+         bootloader_reset();
+diff --git a/boot/bootutil/include/bootutil/crypto/ecdsa.h b/boot/bootutil/include/bootutil/crypto/ecdsa.h
+index 35f0930f..78083b48 100644
+--- a/boot/bootutil/include/bootutil/crypto/ecdsa.h
++++ b/boot/bootutil/include/bootutil/crypto/ecdsa.h
+@@ -32,13 +32,32 @@
+     #error "P384 requires PSA_CRYPTO to be defined"
+ #endif
+ 
+-#if (defined(MCUBOOT_USE_TINYCRYPT) + \
+-     defined(MCUBOOT_USE_CC310) + \
+-     defined(MCUBOOT_USE_PSA_OR_MBED_TLS)) != 1
+-    #error "One crypto backend must be defined: either CC310/TINYCRYPT/MBED_TLS/PSA_CRYPTO"
++#if defined(MCUBOOT_USE_SYNAPROT_MAILBOX)
++#if defined(MCUBOOT_USE_CC310) || defined(MCUBOOT_USE_PSA_OR_MBED_TLS)
++    #error "SYNA_MAILBOX ECDSA may only coexist with TINYCRYPT for hashing"
++#endif
++#elif (defined(MCUBOOT_USE_TINYCRYPT) + \
++       defined(MCUBOOT_USE_CC310) + \
++       defined(MCUBOOT_USE_PSA_OR_MBED_TLS)) != 1
++    #error "One ECDSA backend must be defined: CC310/TINYCRYPT/MBED_TLS/PSA_CRYPTO"
+ #endif
+ 
+-#if defined(MCUBOOT_USE_TINYCRYPT)
++#if defined(MCUBOOT_USE_SYNAPROT_MAILBOX)
++
++typedef struct {
++    uint8_t reserved;
++} bootutil_ecdsa_context;
++
++void bootutil_ecdsa_init(bootutil_ecdsa_context *ctx);
++void bootutil_ecdsa_drop(bootutil_ecdsa_context *ctx);
++int bootutil_ecdsa_parse_public_key(bootutil_ecdsa_context *ctx,
++                        uint8_t **p, uint8_t *end);
++int bootutil_ecdsa_verify(bootutil_ecdsa_context *ctx,
++                     uint8_t *pk, size_t pk_len,
++                     uint8_t *hash, size_t hash_len,
++                     uint8_t *sig, size_t sig_len);
++
++#elif defined(MCUBOOT_USE_TINYCRYPT)
+     #include <tinycrypt/ecc_dsa.h>
+     #include <tinycrypt/constants.h>
+ #endif /* MCUBOOT_USE_TINYCRYPT */
+@@ -76,6 +95,8 @@
+ extern "C" {
+ #endif
+ 
++#if !defined(MCUBOOT_USE_SYNAPROT_MAILBOX)
++
+ #if (defined(MCUBOOT_USE_TINYCRYPT) || defined(MCUBOOT_USE_MBED_TLS) || \
+      defined(MCUBOOT_USE_CC310)) && !defined(MCUBOOT_USE_PSA_CRYPTO)
+ /*
+@@ -615,6 +636,8 @@ static inline int bootutil_ecdsa_parse_public_key(bootutil_ecdsa_context *ctx,
+ 
+ #endif /* MCUBOOT_USE_MBED_TLS */
+ 
++#endif /* !MCUBOOT_USE_SYNAPROT_MAILBOX */
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --git a/boot/synaptics/CMakeLists.txt b/boot/synaptics/CMakeLists.txt
+new file mode 100755
+index 00000000..1e7f7e15
+--- /dev/null
++++ b/boot/synaptics/CMakeLists.txt
+@@ -0,0 +1,15 @@
++# Copyright (c) 2026 Synaptics Incorporated
++#
++# SPDX-License-Identifier: Apache-2.0
++
++if(CONFIG_BOOT_CUSTOM_SYNAPROT_VALIDATION)
++  target_sources(app PRIVATE
++    ${CMAKE_CURRENT_LIST_DIR}/syna_ecdsa.c
++  )
++
++  target_include_directories(app PRIVATE
++    ${ZEPHYR_ZEPHYR_SRSDK_MODULE_DIR}/utilities/synaprot_services
++  )
++endif()
++
++target_include_directories(app PRIVATE ${CMAKE_CURRENT_LIST_DIR})
+diff --git a/boot/synaptics/Kconfig b/boot/synaptics/Kconfig
+new file mode 100755
+index 00000000..088146a0
+--- /dev/null
++++ b/boot/synaptics/Kconfig
+@@ -0,0 +1,30 @@
++# Copyright (c) 2026 Synaptics Incorporated
++#
++# SPDX-License-Identifier: Apache-2.0
++
++config BOOT_CUSTOM_SYNA_VALIDATION
++	bool "Synaptics secure co-processor validation support"
++	select MBOX
++	help
++	  Provides the mailbox command framing used by the Synaptics ECDSA
++	  backend. This does not enable MCUboot's whole-image access hooks.
++
++if BOOT_CUSTOM_SYNA_VALIDATION
++
++config BOOT_CUSTOM_SYNA_VALIDATION_TIMEOUT_MS
++	int "Timeout waiting for the co-processor's verify response [ms]"
++	default 2000
++
++config BOOT_SYNA_MAILBOX_SENDER_ID
++	hex "Synaprot M52 sender ID"
++	default 0x0
++
++config BOOT_SYNA_MAILBOX_SOC_CATEGORY
++	hex "Synaprot SOC command category"
++	default 0x0
++
++config BOOT_SYNA_MAILBOX_VERIFY_SIGNATURE_ID
++	hex "Synaprot verify-signature command ID"
++	default 0x0
++
++endif # BOOT_CUSTOM_SYNA_VALIDATION
+diff --git a/boot/synaptics/syna_ecdsa.c b/boot/synaptics/syna_ecdsa.c
+new file mode 100755
+index 00000000..7ec8b3ba
+--- /dev/null
++++ b/boot/synaptics/syna_ecdsa.c
+@@ -0,0 +1,45 @@
++/*
++ * Copyright (c) 2026 Synaptics Incorporated
++ *
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include "bootutil/crypto/ecdsa.h"
++#include "synaprot_service_srw1500.h"
++
++#define SYNA_VERIFY_OK      0
++#define SYNA_VERIFY_FAIL   -1
++
++void bootutil_ecdsa_init(bootutil_ecdsa_context *ctx)
++{
++	ctx->reserved = 0;
++}
++
++void bootutil_ecdsa_drop(bootutil_ecdsa_context *ctx)
++{
++	(void)ctx;
++}
++
++int bootutil_ecdsa_parse_public_key(bootutil_ecdsa_context *ctx,
++					    uint8_t **p, uint8_t *end)
++{
++	(void)ctx;
++
++	if (p == NULL || *p == NULL || end == NULL || *p > end) {
++		return -1;
++	}
++
++	/* The secure co-processor consumes the encoded key bytes directly. */
++	return 0;
++}
++
++int bootutil_ecdsa_verify(bootutil_ecdsa_context *ctx,
++                           uint8_t *pubkey, size_t pubkey_len,
++                           uint8_t *hash, size_t hash_len,
++                           uint8_t *sig, size_t sig_len)
++{
++	(void)ctx;
++
++	return syna_image_verify_signature(pubkey, pubkey_len, hash, hash_len,
++					   sig, sig_len) == SYNA_VERIFY_OK ? 0 : -1;
++}
+diff --git a/boot/zephyr/CMakeLists.txt b/boot/zephyr/CMakeLists.txt
+index 13157372..fa014e11 100644
+--- a/boot/zephyr/CMakeLists.txt
++++ b/boot/zephyr/CMakeLists.txt
+@@ -77,6 +77,12 @@ if(CONFIG_BOOT_SHARE_BACKEND_RETENTION)
+   zephyr_sources(shared_data.c)
+ endif()
+ 
++# Synaptics mailbox-based image validation porting layer (opt-in, isolated
++# under boot/synaptics/; no changes to bootutil's native validation path).
++if(CONFIG_BOOT_CUSTOM_SYNAPROT_VALIDATION)
++  add_subdirectory(${BOOT_DIR}/synaptics ${PROJECT_BINARY_DIR}/synaptics)
++endif()
++
+ # Generic bootutil sources and includes.
+ zephyr_include_directories(${BOOT_DIR}/bootutil/include)
+ zephyr_sources(
+@@ -285,8 +291,13 @@ if(CONFIG_BOOT_USE_TINYCRYPT)
+ endif()
+ 
+ if(CONFIG_MCUBOOT_SERIAL)
++  if(CONFIG_BOOT_SERIAL_SDIO)
++    zephyr_sources(${BOOT_DIR}/zephyr/sdio_adapter.c)
++  else()
++    zephyr_sources(${BOOT_DIR}/zephyr/serial_adapter.c)
++  endif()
++
+   zephyr_sources(
+-    ${BOOT_DIR}/zephyr/serial_adapter.c
+     ${BOOT_DIR}/boot_serial/src/boot_serial.c
+     ${BOOT_DIR}/boot_serial/src/zcbor_bulk.c
+   )
+diff --git a/boot/zephyr/Kconfig b/boot/zephyr/Kconfig
+index 5aba6bc1..570c8b04 100644
+--- a/boot/zephyr/Kconfig
++++ b/boot/zephyr/Kconfig
+@@ -49,6 +49,12 @@ config BOOT_USE_CC310
+ 	help
+ 	  Use cc310 for crypto primitives.
+ 
++config BOOT_USE_SYNAPROT_MAILBOX
++	bool
++	select MBOX
++	help
++	  Use the Synaptics secure co-processor mailbox for ECDSA verification.
++
+ config BOOT_USE_NRF_CC310_BL
+ 	bool
+ 
+@@ -1091,6 +1097,8 @@ endmenu
+ 
+ rsource "Kconfig.serial_recovery"
+ 
++rsource "../synaptics/Kconfig"
++
+ config MCUBOOT_INDICATION_LED
+ 	bool "Turns on LED indication when device is in DFU"
+ 	select GPIO
+diff --git a/boot/zephyr/Kconfig.serial_recovery b/boot/zephyr/Kconfig.serial_recovery
+index 780ba775..3234b2d0 100644
+--- a/boot/zephyr/Kconfig.serial_recovery
++++ b/boot/zephyr/Kconfig.serial_recovery
+@@ -8,7 +8,6 @@ menuconfig MCUBOOT_SERIAL
+ 	bool "MCUboot serial recovery"
+ 	select REBOOT
+ 	select SERIAL
+-	select UART_INTERRUPT_DRIVEN
+ 	select BASE64
+ 	select CRC
+ 	select ZCBOR
+@@ -27,7 +26,7 @@ choice BOOT_SERIAL_DEVICE
+ 
+ config BOOT_SERIAL_UART
+ 	bool "UART"
+-	# SERIAL and UART_INTERRUPT_DRIVEN already selected
++	select UART_INTERRUPT_DRIVEN
+ 	help
+ 	  The serial device to use will be fist selected via chosen
+ 	  node "zephyr,uart-mcumgr", when such node does not exist
+@@ -38,12 +37,23 @@ config BOOT_SERIAL_UART
+ config BOOT_SERIAL_CDC_ACM
+ 	bool "CDC ACM"
+ 	select USB_DEVICE_STACK
++	select UART_INTERRUPT_DRIVEN
+ 	help
+ 	  This setting will choose CDC ACM for serial recovery unless chosen
+ 	  "zephyr,uart-mcumgr" is present, in which case the chosen takes
+ 	  precedence and redirects serial recovery to uart pointed by
+ 	  the chosen, leaving console on CDC ACM.
+ 
++config BOOT_SERIAL_SDIO
++	bool "Synaptics SDIO Function 1 mailbox"
++	depends on SOC_SRW1500
++	select PINCTRL
++	select RESET
++	help
++	  Use the SRW1500/SYN765x Function 1 shared-memory mailbox for MCUboot
++	  serial recovery. The Function 1 host protocol carries the same NLIP
++	  lines used by the UART recovery backend.
++
+ endchoice
+ 
+ config MCUBOOT_SERIAL_DIRECT_IMAGE_UPLOAD
+diff --git a/boot/zephyr/firmware_loader.c b/boot/zephyr/firmware_loader.c
+index 2e8eb169..7cf13eea 100644
+--- a/boot/zephyr/firmware_loader.c
++++ b/boot/zephyr/firmware_loader.c
+@@ -37,7 +37,7 @@ fih_ret
+ boot_image_validate(const struct flash_area *fa_p,
+                     struct image_header *hdr)
+ {
+-    static uint8_t tmpbuf[BOOT_TMPBUF_SZ];
++    static uint8_t tmpbuf[BOOT_TMPBUF_SZ] __attribute__((section(".data")));
+     FIH_DECLARE(fih_rc, FIH_FAILURE);
+ 
+     BOOT_LOG_DBG("boot_image_validate: encrypted == %d", (int)IS_ENCRYPTED(hdr));
+diff --git a/boot/zephyr/include/mcuboot_config/mcuboot_config.h b/boot/zephyr/include/mcuboot_config/mcuboot_config.h
+index 766565f3..24cd16f8 100644
+--- a/boot/zephyr/include/mcuboot_config/mcuboot_config.h
++++ b/boot/zephyr/include/mcuboot_config/mcuboot_config.h
+@@ -39,6 +39,10 @@
+ #define MCUBOOT_KEY_IMPORT_BYPASS_ASN
+ #endif
+ 
++#ifdef CONFIG_BOOT_USE_SYNAPROT_MAILBOX
++#define MCUBOOT_USE_SYNAPROT_MAILBOX
++#endif
++
+ #ifdef CONFIG_BOOT_USE_MBEDTLS
+ #define MCUBOOT_USE_MBED_TLS
+ #elif defined(CONFIG_BOOT_USE_TINYCRYPT)
+diff --git a/boot/zephyr/include/serial_adapter/serial_adapter.h b/boot/zephyr/include/serial_adapter/serial_adapter.h
+index 1f407a13..564832c5 100644
+--- a/boot/zephyr/include/serial_adapter/serial_adapter.h
++++ b/boot/zephyr/include/serial_adapter/serial_adapter.h
+@@ -26,6 +26,10 @@ console_write(const char *str, int cnt);
+ int
+ boot_console_init(void);
+ 
++#ifdef CONFIG_BOOT_SERIAL_SDIO
++int boot_sdio_wait_tx(void);
++#endif
++
+ int
+ console_read(char *str, int str_cnt, int *newline);
+ 
+diff --git a/boot/zephyr/main.c b/boot/zephyr/main.c
+index 53cb3c8c..665b0b55 100644
+--- a/boot/zephyr/main.c
++++ b/boot/zephyr/main.c
+@@ -28,6 +28,12 @@
+ #include <zephyr/usb/usb_device.h>
+ #include <zephyr/devicetree/partitions.h>
+ #include <soc.h>
++#if defined(CONFIG_SRW1500_SRAM_RECOVERY) && defined(CONFIG_BOOT_SERIAL_UART)
++#include <zephyr/drivers/uart.h>
++#endif
++#ifdef CONFIG_SRW1500_SRAM_RECOVERY
++#include "bootutil/security_cnt.h"
++#endif
+ #include <zephyr/linker/linker-defs.h>
+ 
+ #if defined(CONFIG_BOOT_DISABLE_CACHES)
+@@ -492,6 +498,80 @@ void zephyr_boot_log_stop(void)
+         * !defined(CONFIG_LOG_PROCESS_THREAD) && !defined(CONFIG_LOG_MODE_MINIMAL)
+         */
+ 
++#ifdef CONFIG_SRW1500_SRAM_RECOVERY
++/* SMP reset means image-validated handoff, never a SoC reset losing SRAM. */
++void srw1500_sram_recovery_boot(void)
++{
++    struct boot_rsp rsp = {0};
++    struct image_tlv_iter it;
++    const struct flash_area *area;
++    uint32_t off, counter;
++    uint16_t len;
++    FIH_DECLARE(result, FIH_FAILURE);
++
++    FIH_CALL(boot_go, result, &rsp);
++    if (FIH_NOT_EQ(result, FIH_SUCCESS)) {
++        BOOT_LOG_ERR("SRAM image validation failed; staying in recovery");
++        return;
++    }
++
++    if (flash_area_open(DT_FIXED_PARTITION_ID(DT_NODELABEL(slot0_partition)), &area) != 0) {
++        BOOT_LOG_ERR("Cannot open SRAM slot");
++        return;
++    }
++    int rc = bootutil_tlv_iter_begin(&it, rsp.br_hdr, area, IMAGE_TLV_SEC_CNT, true);
++    if (rc == 0) {
++        rc = bootutil_tlv_iter_next(&it, &off, &len, NULL);
++        if (rc == 0 && len == sizeof(counter)) {
++            rc = flash_area_read(area, off, &counter, sizeof(counter));
++        } else {
++            rc = -EINVAL;
++        }
++    }
++    flash_area_close(area);
++    if (rc != 0) {
++        BOOT_LOG_ERR("SRAM image security counter rejected");
++        return;
++    }
++
++    const struct arm_vector_table *vt = (const void *)0x32010400;
++
++    /* Validate vector table: check header format and reset vector validity.
++     * MSP can be in SRAM (normal with TF-M) or DTCM (SRAM-only recovery boot).
++     * SRAM range: 0x32040000 - 0x32060000 (192 KB data section)
++     * DTCM range: 0x30010000 - 0x30020000 (Secure alias of NS DTCM)
++     */
++    bool msp_valid = false;
++    if ((vt->msp >= 0x32040000 && vt->msp <= 0x32060000) ||  /* SRAM range */
++        (vt->msp >= 0x30000000 && vt->msp <= 0x30010000)) {  /* DTCM range */
++        msp_valid = true;
++    }
++
++    if (rsp.br_hdr->ih_hdr_size != 0x400 || rsp.br_hdr->ih_flags != 0 ||
++        !msp_valid || (vt->msp & 7) != 0 ||
++        (vt->reset & 1) == 0 || vt->reset < 0x32010400 || vt->reset >= 0x32030000) {
++        BOOT_LOG_ERR("SRAM image vector table rejected");
++        return;
++    }
++
++    if (boot_nv_security_counter_update(0, counter) != 0) {
++        BOOT_LOG_ERR("SRAM image security counter update failed");
++        return;
++    }
++
++#ifdef CONFIG_BOOT_SERIAL_SDIO
++    (void)boot_sdio_wait_tx();
++#else
++    const struct device *uart = DEVICE_DT_GET(DT_CHOSEN(zephyr_uart_mcumgr));
++    while (!uart_irq_tx_complete(uart)) {
++    }
++    uart_irq_rx_disable(uart);
++#endif
++    do_boot(&rsp);
++    FIH_PANIC;
++}
++#endif
++
+ #if defined(CONFIG_BOOT_SERIAL_ENTRANCE_GPIO) || defined(CONFIG_BOOT_SERIAL_PIN_RESET) \
+     || defined(CONFIG_BOOT_SERIAL_BOOT_MODE) || defined(CONFIG_BOOT_SERIAL_NO_APPLICATION)
+ static void boot_serial_enter()
+@@ -548,6 +628,15 @@ int main(void)
+ 
+     mcuboot_status_change(MCUBOOT_STATUS_STARTUP);
+ 
++#ifdef CONFIG_SRW1500_SRAM_RECOVERY
++    FIH_CALL(boot_nv_security_counter_init, fih_rc);
++    if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
++        BOOT_LOG_ERR("Security counter initialization failed");
++        FIH_PANIC;
++    }
++    boot_serial_enter();
++#endif
++
+ #if defined(CONFIG_MCUBOOT_UUID_VID) || defined(CONFIG_MCUBOOT_UUID_CID)
+     FIH_CALL(boot_uuid_init, fih_rc);
+     if (FIH_NOT_EQ(fih_rc, FIH_SUCCESS)) {
+diff --git a/boot/zephyr/sdio_adapter.c b/boot/zephyr/sdio_adapter.c
+new file mode 100644
+index 00000000..07e7a17d
+--- /dev/null
++++ b/boot/zephyr/sdio_adapter.c
+@@ -0,0 +1,284 @@
++/*
++ * Copyright (c) 2026 Synaptics Incorporated
++ *
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include <errno.h>
++#include <stdbool.h>
++#include <stdint.h>
++#include <string.h>
++
++#include <zephyr/arch/common/sys_io.h>
++#include <zephyr/device.h>
++#include <zephyr/devicetree.h>
++#include <zephyr/drivers/reset.h>
++#include <zephyr/kernel.h>
++#include <zephyr/sys/barrier.h>
++#include <zephyr/sys/util.h>
++
++#include "bootutil/bootutil_log.h"
++#include "serial_adapter/serial_adapter.h"
++#include "watchdog.h"
++
++BOOT_LOG_MODULE_REGISTER(sdio_adapter);
++
++/* Function 1 backplane mailbox used by the legacy SRW1500 loader. */
++#define SDIO_POST_BASE             0x320f0000u
++#define SDIO_GCI_BASE              0x59031000u
++#define SDIO_GCI_INDIRECT_OFFSET   0x040u
++#define SDIO_GCI_CHIP_CTRL_OFFSET  0x200u
++#define SDIO_GCI_SDIO_REG_INDEX    2u
++#define SDIO_RX_DATA_BASE          (SDIO_POST_BASE + 0x1000u)
++#define SDIO_TX_DATA_BASE          (SDIO_POST_BASE + 0x0020u)
++#define SDIO_MAILBOX_SIZE          0x1000u
++#define SDIO_TX_CAPACITY           (SDIO_MAILBOX_SIZE - 0x0020u)
++
++#define SDIO_RX_STATUS_IDLE        1u
++#define SDIO_RX_STATUS_STARTED     2u
++#define SDIO_RX_STATUS_COMPLETE    3u
++#define SDIO_TX_STATUS_AVAILABLE   1u
++#define SDIO_TX_STATUS_NOT_READY   2u
++#define SDIO_RECOVERY_READY_MAGIC  0x534d5052u
++
++struct sdio_mailbox {
++	volatile uint32_t rx_status;
++	volatile uint32_t rx_size;
++	volatile uint32_t rx_start;
++	volatile uint32_t tx_status;
++	volatile uint32_t tx_size;
++	volatile uint32_t tx_start;
++	volatile uint32_t rx_offset;
++};
++
++#define SDIO_MAILBOX ((volatile struct sdio_mailbox *)SDIO_POST_BASE)
++#define SDIO_NODE DT_NODELABEL(sdio_device0)
++
++static const struct reset_dt_spec sdio_reset = RESET_DT_SPEC_GET(SDIO_NODE);
++static char tx_line[CONFIG_BOOT_MAX_LINE_INPUT_LEN];
++static size_t tx_line_len;
++static bool tx_line_overflow;
++static uint32_t rx_block_size;
++static uint32_t rx_block_offset;
++static bool rx_block_valid;
++
++static void sdio_function1_soc_pinmux(void)
++{
++	static const uint8_t mux_bits[] = { 0u, 4u, 8u, 12u, 16u, 20u };
++	uint32_t value;
++	size_t i;
++
++	sys_write32(SDIO_GCI_SDIO_REG_INDEX,
++		    SDIO_GCI_BASE + SDIO_GCI_INDIRECT_OFFSET);
++	value = sys_read32(SDIO_GCI_BASE + SDIO_GCI_CHIP_CTRL_OFFSET);
++	for (i = 0; i < ARRAY_SIZE(mux_bits); i++) {
++		value &= ~(0xfu << mux_bits[i]);
++		value |= 1u << mux_bits[i];
++	}
++	sys_write32(value, SDIO_GCI_BASE + SDIO_GCI_CHIP_CTRL_OFFSET);
++}
++
++static int sdio_function1_init(void)
++{
++	int ret;
++	uint32_t val;
++
++	if (!device_is_ready(sdio_reset.dev)) {
++		return -ENODEV;
++	}
++
++	ret = reset_line_deassert_dt(&sdio_reset);
++	if (ret < 0) {
++		return ret;
++	}
++
++	sdio_function1_soc_pinmux();
++
++	val = sys_read32(DT_REG_ADDR(DT_NODELABEL(gsc)) + 0x8u);
++	sys_write32(val | BIT(1), DT_REG_ADDR(DT_NODELABEL(gsc)) + 0x8u);
++	val = sys_read32(DT_REG_ADDR(DT_NODELABEL(sec_ctrl)) + 0x14u);
++	sys_write32(val | BIT(2), DT_REG_ADDR(DT_NODELABEL(sec_ctrl)) + 0x14u);
++
++	return 0;
++}
++
++int boot_console_init(void)
++{
++	int ret = sdio_function1_init();
++
++	if (ret < 0) {
++		return ret;
++	}
++
++	/* Initialize the same mailbox fields that the old dev_sdio_open() path
++	 * resets before serving host requests.
++	 */
++	SDIO_MAILBOX->rx_size = 0u;
++	SDIO_MAILBOX->rx_start = 0u;
++	SDIO_MAILBOX->rx_offset = 0u;
++	SDIO_MAILBOX->tx_size = 0u;
++	/* Host-side handoff marker; the first SMP reply replaces this address. */
++	SDIO_MAILBOX->tx_start = SDIO_RECOVERY_READY_MAGIC;
++	SDIO_MAILBOX->tx_status = SDIO_TX_STATUS_NOT_READY;
++	SDIO_MAILBOX->rx_status = SDIO_RX_STATUS_IDLE;
++
++	tx_line_len = 0u;
++	tx_line_overflow = false;
++	rx_block_size = 0u;
++	rx_block_offset = 0u;
++	rx_block_valid = false;
++
++	return 0;
++}
++
++static void sdio_release_rx_block(void)
++{
++	SDIO_MAILBOX->rx_offset = 0u;
++	SDIO_MAILBOX->rx_status = SDIO_RX_STATUS_IDLE;
++	rx_block_size = 0u;
++	rx_block_offset = 0u;
++	rx_block_valid = false;
++}
++
++static int sdio_read_byte(uint8_t *byte)
++{
++	while (true) {
++		if (SDIO_MAILBOX->rx_status == SDIO_RX_STATUS_COMPLETE) {
++			if (!rx_block_valid) {
++				rx_block_size = SDIO_MAILBOX->rx_size;
++				rx_block_offset = 0u;
++				rx_block_valid =
++					SDIO_MAILBOX->rx_start == SDIO_RX_DATA_BASE &&
++					rx_block_size > 0u &&
++					rx_block_size <= SDIO_MAILBOX_SIZE;
++				if (!rx_block_valid) {
++					BOOT_LOG_ERR("Invalid SDIO Function 1 RX block");
++					sdio_release_rx_block();
++					return -EBADMSG;
++				}
++			}
++
++			if (rx_block_offset < rx_block_size) {
++				*byte = *(volatile uint8_t *)(uintptr_t)
++					(SDIO_MAILBOX->rx_start + rx_block_offset);
++				rx_block_offset++;
++				SDIO_MAILBOX->rx_offset = rx_block_offset;
++				if (rx_block_offset == rx_block_size) {
++					sdio_release_rx_block();
++				}
++				return 0;
++			}
++
++			sdio_release_rx_block();
++			return -EBADMSG;
++		}
++
++		/* The host publishes a block by changing STARTED to COMPLETE. */
++		MCUBOOT_WATCHDOG_FEED();
++		k_sleep(K_MSEC(1));
++	}
++}
++
++int console_read(char *str, int str_size, int *newline)
++{
++	int len = 0;
++	int max_len;
++	bool overflow = false;
++	uint8_t byte;
++	int ret;
++
++	if (str == NULL || newline == NULL || str_size < 2) {
++		return -EINVAL;
++	}
++
++	*newline = 0;
++	max_len = MIN(str_size - 1, CONFIG_BOOT_MAX_LINE_INPUT_LEN);
++
++	while (true) {
++		ret = sdio_read_byte(&byte);
++		if (ret < 0) {
++			return 0;
++		}
++
++		if (!overflow && len < max_len) {
++			str[len++] = (char)byte;
++		} else if (byte != '\n') {
++			overflow = true;
++		}
++
++		if (byte == '\n') {
++			if (overflow) {
++				BOOT_LOG_ERR("Oversized SDIO recovery line discarded");
++				return 0;
++			}
++			str[len] = '\0';
++			*newline = 1;
++			return len + 1;
++		}
++	}
++}
++
++static int sdio_publish_line(void)
++{
++	if (tx_line_len == 0u || tx_line_len > SDIO_TX_CAPACITY) {
++		return -EMSGSIZE;
++	}
++
++	/* One NLIP line is made visible atomically, after the preceding response
++	 * has been consumed by the host.
++	 */
++	while (SDIO_MAILBOX->tx_status == SDIO_TX_STATUS_AVAILABLE) {
++		MCUBOOT_WATCHDOG_FEED();
++		k_sleep(K_MSEC(1));
++	}
++
++	memcpy((void *)(uintptr_t)SDIO_TX_DATA_BASE, tx_line, tx_line_len);
++	SDIO_MAILBOX->tx_start = SDIO_TX_DATA_BASE;
++	SDIO_MAILBOX->tx_size = tx_line_len;
++	SDIO_MAILBOX->tx_status = SDIO_TX_STATUS_AVAILABLE;
++	tx_line_len = 0u;
++	return 0;
++}
++
++void console_write(const char *str, int cnt)
++{
++	if (str == NULL || cnt <= 0) {
++		return;
++	}
++
++	for (int i = 0; i < cnt; i++) {
++		if (tx_line_overflow) {
++			if (str[i] == '\n') {
++				tx_line_overflow = false;
++				tx_line_len = 0u;
++			}
++			continue;
++		}
++
++		if (tx_line_len >= sizeof(tx_line)) {
++			tx_line_overflow = true;
++			tx_line_len = 0u;
++			continue;
++		}
++
++		tx_line[tx_line_len++] = str[i];
++		if (str[i] == '\n') {
++			int ret = sdio_publish_line();
++
++			if (ret < 0) {
++				BOOT_LOG_ERR("Failed to publish SDIO recovery response: %d", ret);
++				tx_line_len = 0u;
++			}
++		}
++	}
++}
++
++int boot_sdio_wait_tx(void)
++{
++	while (SDIO_MAILBOX->tx_status == SDIO_TX_STATUS_AVAILABLE) {
++		MCUBOOT_WATCHDOG_FEED();
++		k_sleep(K_MSEC(1));
++	}
++
++	return 0;
++}
+diff --git a/boot/zephyr/single_loader.c b/boot/zephyr/single_loader.c
+index 801313ae..e6cb9fba 100644
+--- a/boot/zephyr/single_loader.c
++++ b/boot/zephyr/single_loader.c
+@@ -49,7 +49,7 @@ fih_ret
+ boot_image_validate(const struct flash_area *fa_p,
+                     struct image_header *hdr)
+ {
+-    static uint8_t tmpbuf[BOOT_TMPBUF_SZ];
++    static uint8_t tmpbuf[BOOT_TMPBUF_SZ] __attribute__((section(".data")));
+     FIH_DECLARE(fih_rc, FIH_FAILURE);
+ 
+     BOOT_LOG_DBG("boot_image_validate: encrypted == %d", (int)IS_ENCRYPTED(hdr));

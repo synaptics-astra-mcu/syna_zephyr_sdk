@@ -1,0 +1,298 @@
+diff --git a/drivers/usb/udc/udc_dwc2.c b/drivers/usb/udc/udc_dwc2.c
+index 575fd9f91e4..c4f261b6e21 100644
+--- a/drivers/usb/udc/udc_dwc2.c
++++ b/drivers/usb/udc/udc_dwc2.c
+@@ -25,6 +25,9 @@
+ #include <zephyr/logging/log.h>
+ LOG_MODULE_REGISTER(udc_dwc2, CONFIG_UDC_DRIVER_LOG_LEVEL);
+ 
++#define USB_DWC2_GUSBCFG_USBTRDTIM_POS 10U
++#define USB_DWC2_GUSBCFG_USBTRDTIM_8BIT (9U << USB_DWC2_GUSBCFG_USBTRDTIM_POS)
++
+ enum dwc2_drv_event_type {
+ 	/* USB connection speed determined after bus reset */
+ 	DWC2_DRV_EVT_ENUM_DONE,
+@@ -748,7 +751,7 @@ static void dwc2_prep_rx(const struct device *dev, struct net_buf *buf,
+ 
+ 	k_event_clear(&priv->ep_disabled, BIT(16 + ep_idx));
+ 
+-	LOG_INF("Prepare RX 0x%02x doeptsiz 0x%x", cfg->addr, doeptsiz);
++	LOG_DBG("Prepare RX 0x%02x doeptsiz 0x%x", cfg->addr, doeptsiz);
+ }
+ 
+ static void dwc2_handle_xfer_next(const struct device *dev,
+@@ -1839,6 +1842,7 @@ static int udc_dwc2_init_controller(const struct device *dev)
+ 	uint32_t val;
+ 	int ret;
+ 	bool hs_phy;
++	bool utmi_phy = false;
+ 
+ 	ret = dwc2_core_soft_reset(dev);
+ 	if (ret) {
+@@ -1849,10 +1853,17 @@ static int udc_dwc2_init_controller(const struct device *dev)
+ 	gsnpsid = sys_read32((mem_addr_t)&base->gsnpsid);
+ 	priv->wa_essregrestored = gsnpsid < USB_DWC2_GSNPSID_REV_5_00A;
+ 
++#if DT_HAS_COMPAT_STATUS_OKAY(syna_srw1500_usb)
++	priv->ghwcfg1 = config->ghwcfg1;
++	ghwcfg2 = config->ghwcfg2;
++	ghwcfg3 = config->ghwcfg3;
++	ghwcfg4 = config->ghwcfg4;
++#else
+ 	priv->ghwcfg1 = sys_read32((mem_addr_t)&base->ghwcfg1);
+ 	ghwcfg2 = sys_read32((mem_addr_t)&base->ghwcfg2);
+ 	ghwcfg3 = sys_read32((mem_addr_t)&base->ghwcfg3);
+ 	ghwcfg4 = sys_read32((mem_addr_t)&base->ghwcfg4);
++#endif
+ 
+ 	if (!(ghwcfg4 & USB_DWC2_GHWCFG4_DEDFIFOMODE)) {
+ 		LOG_ERR("Only dedicated TX FIFO mode is supported");
+@@ -1961,6 +1972,7 @@ static int udc_dwc2_init_controller(const struct device *dev)
+ 		hs_phy = true;
+ 		break;
+ 	case USB_DWC2_GHWCFG2_HSPHYTYPE_UTMIPLUS:
++		utmi_phy = true;
+ 		gusbcfg |= USB_DWC2_GUSBCFG_PHYSEL_USB20 |
+ 			   USB_DWC2_GUSBCFG_ULPI_UTMI_SEL_UTMI;
+ 		if (IS_ENABLED(CONFIG_UDC_DRIVER_HIGH_SPEED_SUPPORT_ENABLED)) {
+@@ -1982,9 +1994,19 @@ static int udc_dwc2_init_controller(const struct device *dev)
+ 		hs_phy = false;
+ 	}
+ 
++#if DT_HAS_COMPAT_STATUS_OKAY(syna_srw1500_usb)
++	if (utmi_phy) {
++		if (config->phy_utmi_width == 16U) {
++			gusbcfg |= USB_DWC2_GUSBCFG_PHYIF_16_BIT;
++		} else {
++			gusbcfg |= USB_DWC2_GUSBCFG_USBTRDTIM_8BIT;
++		}
++	}
++#else
+ 	if (usb_dwc2_get_ghwcfg4_phydatawidth(ghwcfg4)) {
+ 		gusbcfg |= USB_DWC2_GUSBCFG_PHYIF_16_BIT;
+ 	}
++#endif
+ 
+ 	/* Update PHY configuration */
+ 	sys_write32(gusbcfg, gusbcfg_reg);
+@@ -3049,11 +3071,13 @@ static void udc_dwc2_isr_handler(const struct device *dev)
+ 			/* Clear USB Suspend interrupt. */
+ 			sys_write32(USB_DWC2_GINTSTS_USBSUSP, gintsts_reg);
+ 
+-			/* Notify the stack */
+-			udc_set_suspended(dev, true);
+-			udc_submit_event(dev, UDC_EVT_SUSPEND, 0);
++			/* Notify the stack once for each suspend state transition. */
++			if (!udc_is_suspended(dev)) {
++				udc_set_suspended(dev, true);
++				udc_submit_event(dev, UDC_EVT_SUSPEND, 0);
+ 
+-			request_hibernation(priv);
++				request_hibernation(priv);
++			}
+ 		}
+ 	}
+ 
+@@ -3375,7 +3399,9 @@ static const struct udc_api udc_dwc2_api = {
+ 		.quirks = UDC_DWC2_VENDOR_QUIRK_GET(n),				\
+ 		.ghwcfg1 = DT_INST_PROP(n, ghwcfg1),				\
+ 		.ghwcfg2 = DT_INST_PROP(n, ghwcfg2),				\
++		.ghwcfg3 = DT_INST_PROP_OR(n, ghwcfg3, 0),			\
+ 		.ghwcfg4 = DT_INST_PROP(n, ghwcfg4),				\
++		.phy_utmi_width = DT_INST_PROP_OR(n, phy_utmi_width, 0),		\
+ 	};									\
+ 										\
+ 	static struct udc_dwc2_data udc_priv_##n = {				\
+diff --git a/drivers/usb/udc/udc_dwc2.h b/drivers/usb/udc/udc_dwc2.h
+index 77be96adaa5..689dd3ec321 100644
+--- a/drivers/usb/udc/udc_dwc2.h
++++ b/drivers/usb/udc/udc_dwc2.h
+@@ -52,7 +52,9 @@ struct udc_dwc2_config {
+ 	void (*irq_disable_func)(const struct device *dev);
+ 	uint32_t ghwcfg1;
+ 	uint32_t ghwcfg2;
++	uint32_t ghwcfg3;
+ 	uint32_t ghwcfg4;
++	uint32_t phy_utmi_width;
+ };
+ 
+ #include "udc_dwc2_vendor_quirks.h"
+diff --git a/drivers/usb/udc/udc_dwc2_vendor_quirks.h b/drivers/usb/udc/udc_dwc2_vendor_quirks.h
+index 22361727091..80d43756f03 100644
+--- a/drivers/usb/udc/udc_dwc2_vendor_quirks.h
++++ b/drivers/usb/udc/udc_dwc2_vendor_quirks.h
+@@ -714,6 +714,174 @@ DT_INST_FOREACH_STATUS_OKAY(QUIRK_ESP32_USB_OTG_DEFINE)
+ 
+ #endif /*DT_HAS_COMPAT_STATUS_OKAY(espressif_esp32_usb_otg) */
+ 
++#if DT_HAS_COMPAT_STATUS_OKAY(syna_sr100_usb)
++
++#include <zephyr/drivers/clock_control.h>
++#include <zephyr/drivers/reset.h>
++
++struct syna_sr100_usb_clk {
++	const struct device *const dev;
++	const clock_control_subsys_t id;
++	const struct reset_dt_spec reset;
++};
++
++static inline int syna_sr100_usb_pre_enable(const struct syna_sr100_usb_clk *const clk)
++{
++	if (device_is_ready(clk->reset.dev)) {
++		int ret = reset_line_toggle(clk->reset.dev, clk->reset.id);
++
++		if (ret != 0) {
++			return ret;
++		}
++	}
++
++	if (!device_is_ready(clk->dev)) {
++		return -ENODEV;
++	}
++
++	return clock_control_on(clk->dev, clk->id);
++}
++
++static inline int syna_sr100_usb_init_caps(const struct device *dev)
++{
++	struct udc_data *data = dev->data;
++
++	data->caps.hs = true;
++
++	return 0;
++}
++
++#define QUIRK_SYNA_SR100_USB_DEFINE(n)						\
++	static const struct syna_sr100_usb_clk syna_sr100_usb_clk_##n = {	\
++		.dev = DEVICE_DT_GET(DT_INST_CLOCKS_CTLR(n)),			\
++		.id = (clock_control_subsys_t)DT_INST_CLOCKS_CELL(n, clkid),	\
++		.reset = RESET_DT_SPEC_INST_GET(n),				\
++	};									\
++										\
++	static int syna_sr100_usb_pre_enable_##n(const struct device *dev)	\
++	{									\
++		return syna_sr100_usb_pre_enable(&syna_sr100_usb_clk_##n);	\
++	}									\
++										\
++	struct dwc2_vendor_quirks dwc2_vendor_quirks_##n = {			\
++		.caps = syna_sr100_usb_init_caps,				\
++		.pre_enable = syna_sr100_usb_pre_enable_##n,			\
++	};
++
++DT_INST_FOREACH_STATUS_OKAY(QUIRK_SYNA_SR100_USB_DEFINE)
++
++#endif /* DT_HAS_COMPAT_STATUS_OKAY(syna_sr100_usb) */
++
++#if DT_HAS_COMPAT_STATUS_OKAY(syna_srw1500_usb)
++
++#include <zephyr/drivers/clock_control.h>
++#include <zephyr/drivers/reset.h>
++#include <zephyr/sys/sys_io.h>
++#include <soc_regs.h>
++
++struct syna_srw1500_usb_resources {
++	struct usb_dwc2_reg *base;
++	mem_addr_t wrapper_ctrl1;
++	const struct device *clock_dev;
++	clock_control_subsys_t clock_id;
++	struct reset_dt_spec phy_reset;
++	struct reset_dt_spec core_ahb_reset;
++};
++
++static inline void srw1500_usb_delay(uint32_t count)
++{
++	while (count-- != 0U) {
++		__asm__ volatile("nop");
++	}
++}
++
++static inline int srw1500_usb_pre_enable(
++	const struct syna_srw1500_usb_resources *resources)
++{
++	int ret;
++
++	if (!device_is_ready(resources->clock_dev) ||
++	    !device_is_ready(resources->phy_reset.dev) ||
++	    !device_is_ready(resources->core_ahb_reset.dev)) {
++		return -ENODEV;
++	}
++
++	ret = clock_control_on(resources->clock_dev, resources->clock_id);
++	if (ret != 0) {
++		return ret;
++	}
++
++	sys_set_bits((mem_addr_t)&resources->base->dctl, USB_DWC2_DCTL_SFTDISCON);
++	k_busy_wait(250000);
++
++	ret = reset_line_assert_dt(&resources->phy_reset);
++	if (ret != 0) {
++		return ret;
++	}
++	srw1500_usb_delay(10000);
++
++	ret = reset_line_deassert_dt(&resources->phy_reset);
++	if (ret != 0) {
++		return ret;
++	}
++	srw1500_usb_delay(20000);
++
++	sys_write32(SRW1500_USB_DEVICE_CTRL1, resources->wrapper_ctrl1);
++	srw1500_usb_delay(50000);
++
++	ret = reset_line_assert_dt(&resources->core_ahb_reset);
++	if (ret != 0) {
++		return ret;
++	}
++	srw1500_usb_delay(10000);
++
++	ret = reset_line_deassert_dt(&resources->core_ahb_reset);
++	if (ret != 0) {
++		return ret;
++	}
++	srw1500_usb_delay(50000);
++
++	sys_set_bits((mem_addr_t)&resources->base->gotgctl,
++		     SRW1500_USB_BVALOEN | SRW1500_USB_BVALOVAL);
++
++	return 0;
++}
++
++static inline int srw1500_usb_init_caps(const struct device *dev)
++{
++	struct udc_data *data = dev->data;
++
++	data->caps.hs = true;
++
++	return 0;
++}
++
++#define QUIRK_SYNA_SRW1500_USB_DEFINE(n)                                      \
++	static const struct syna_srw1500_usb_resources resources_##n = {       \
++		.base = (struct usb_dwc2_reg *)                                  \
++			DT_INST_REG_ADDR_BY_NAME(n, core),                        \
++		.wrapper_ctrl1 = DT_INST_REG_ADDR_BY_NAME(n, wrapper_ctrl1),     \
++		.clock_dev = DEVICE_DT_GET(DT_INST_CLOCKS_CTLR(n)),             \
++		.clock_id =                                                     \
++			(clock_control_subsys_t)DT_INST_CLOCKS_CELL(n, clkid),   \
++		.phy_reset = RESET_DT_SPEC_INST_GET_BY_IDX(n, 0),                \
++		.core_ahb_reset = RESET_DT_SPEC_INST_GET_BY_IDX(n, 1),           \
++	};                                                                      \
++	                                                                        \
++	static int srw1500_usb_pre_enable_##n(const struct device *dev)         \
++	{                                                                       \
++		ARG_UNUSED(dev);                                                 \
++		return srw1500_usb_pre_enable(&resources_##n);                   \
++	}                                                                       \
++	                                                                        \
++	const struct dwc2_vendor_quirks dwc2_vendor_quirks_##n = {              \
++		.caps = srw1500_usb_init_caps,                                  \
++		.pre_enable = srw1500_usb_pre_enable_##n,                        \
++	};
++DT_INST_FOREACH_STATUS_OKAY(QUIRK_SYNA_SRW1500_USB_DEFINE)
++
++#endif /* DT_HAS_COMPAT_STATUS_OKAY(syna_srw1500_usb) */
++
+ /* Add next vendor quirks definition above this line */
+ 
+ #endif /* ZEPHYR_DRIVERS_USB_UDC_DWC2_VENDOR_QUIRKS_H */

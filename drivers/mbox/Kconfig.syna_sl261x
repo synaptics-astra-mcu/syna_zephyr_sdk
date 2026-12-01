@@ -1,0 +1,9 @@
+# Copyright (C) 2026 Synaptics Incorporated.
+# SPDX-License-Identifier: Apache-2.0
+
+config MBOX_SYNA_SL261X
+	bool "Synaptics SL261X IPC mailbox driver"
+	default y
+	depends on DT_HAS_SYNA_MBOX_SL261X_ENABLED
+	help
+	  Driver for Synaptics SL261X IPC/mailbox between cores

@@ -1,0 +1,17 @@
+description: Synaptics MCU to BTSS shared-memory IPC service backend
+
+compatible: "syna,btss-ipc"
+
+include: base.yaml
+
+properties:
+  interrupts:
+    required: true
+
+  irq-priority:
+    type: int
+    default: 3
+    description: Zephyr interrupt priority for the BTSS doorbell
+
+  status:
+    required: true

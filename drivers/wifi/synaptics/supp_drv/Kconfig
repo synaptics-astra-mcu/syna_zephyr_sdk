@@ -1,0 +1,10 @@
+config WIFI_BUILD_DEVEL
+	bool "Build with MHD source and firmware"
+	depends on WIFI_SYNA
+	default n
+	help
+	  Build MHD from the supp_drv/mhd submodule and stage its lib/srw1500
+	  WLAN firmware, NVRAM and CLM assets in the HAL image input directory.
+	  Original HAL assets are saved there in .supp_drv_backup and restored
+	  when disabled, together with linking the prebuilt HAL MHD library.
+	  WLAN_SECURE_BOOT selects rtecdc.pkg instead of rtecdc.bin.

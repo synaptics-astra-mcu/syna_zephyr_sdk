@@ -1,0 +1,29 @@
+# Copyright (c) 2026 Synaptics Incorporated
+# SPDX-License-Identifier: Apache-2.0
+
+menu "Arm TrustZone security attribution drivers"
+
+# Security attribution (SAU/MPC/PPC/TGU) configures the boundary between
+# Secure and Non-Secure worlds. That is Secure Processing Environment (SPE)
+# responsibility: MCUboot (pre-TrustZone) and TF-M's platform port own it.
+# The Non-Secure application must never touch these registers, so force the
+# whole menu off once a TF-M NS image is selected.
+if !TRUSTED_EXECUTION_NONSECURE
+
+rsource "Kconfig.sau"
+rsource "Kconfig.mpc_sie300"
+rsource "Kconfig.ppc"
+rsource "Kconfig.tgu"
+
+config ARM_SECURITY_ATTRIBUTION
+	bool
+	default y if ARM_SAU || ARM_MPC_SIE300 || ARM_PPC || ARM_TGU_ARMV8_M
+
+config ARM_SECURITY_INIT_PRIORITY
+	int "Arm security attribution init priority"
+	default 20
+	depends on ARM_SECURITY_ATTRIBUTION
+
+endif # !TRUSTED_EXECUTION_NONSECURE
+
+endmenu

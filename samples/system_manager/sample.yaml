@@ -1,0 +1,9 @@
+sample:
+  name: system_manager
+
+tests:
+  sample.system_manager:
+    tags:
+      - syna
+    integration_platforms:
+      - sl2619_rdk/sl2619/m52

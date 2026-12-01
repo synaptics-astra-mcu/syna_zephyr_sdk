@@ -1,0 +1,90 @@
+/ {
+	vcc_emmc: regulator-vcc-emmc {
+		compatible = "regulator-fixed";
+
+		regulator-name = "EMMC Vcc";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		regulator-always-on;
+	};
+
+	vccq_emmc: regulator-vccq-emmc {
+		compatible = "regulator-fixed";
+
+		regulator-name = "EMMC VccQ";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		regulator-always-on;
+	};
+
+	vcc_sdhci2: regulator-vcc-sdhci2 {
+		compatible = "regulator-fixed";
+
+		regulator-name = "SD Vcc";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		enable-gpios = <&gpio_exp1 7 GPIO_ACTIVE_HIGH>;
+	};
+
+	vccq_sdhci2: regulator-vccq-sdhci2 {
+		compatible = "regulator-fixed"; //regulator-gpio";
+
+		regulator-name = "SD VccQ";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		//enable-gpios = <&gpio_exp0 0 GPIO_ACTIVE_HIGH>;
+		//gpios = <&gpio_exp0 0 GPIO_ACTIVE_HIGH>;
+		//states = <1800000 0>, <3300000 1>;
+	};
+
+	soc {
+		ddr_nc2: memory@b7000000 {
+			compatible = "zephyr,memory-region";
+			reg = <0xb7000000 DT_SIZE_K(16 * 1024)>;
+			zephyr,memory-region = "DDR_NC2";
+			zephyr,memory-attr = <DT_MEM_ARM_MPU_RAM_NOCACHE>;
+		};
+
+		emmc0: sdhc@d7a00000 {
+			pinctrl-0 = <>;
+			pinctrl-names = "default";
+			vmmc-supply = <&vcc_emmc>;
+			vmmcq-supply = <&vccq_emmc>;
+			status = "okay";
+
+			mmc {
+				compatible = "zephyr,mmc-disk";
+				disk-name = "EMMC";
+				status = "okay";
+			};
+		};
+
+		sdhci2: sdhc@d7a02000 {
+			pinctrl-0 = <&sdio2_cmd &sdio2_clk &sdio2_dat0
+				     &sdio2_dat1 &sdio2_dat2 &sdio2_dat3
+				     &sdio2_cdn_b>;
+			pinctrl-names = "default";
+			vmmc-supply = <&vcc_sdhci2>;
+			vmmcq-supply = <&vccq_sdhci2>;
+			status = "okay";
+
+			sd {
+				compatible = "zephyr,sdmmc-disk";
+				disk-name = "SD";
+				status = "okay";
+			};
+		};
+	};
+};
+
+&spim {
+	status = "disabled";
+};
+
+&ddr_nc {
+	reg = <0xb0000000 DT_SIZE_K(96 * 1024)>;
+};
+
+&ddr {
+	reg = <0xb6000000 DT_SIZE_K(16 * 1024)>;
+};

@@ -1,0 +1,45 @@
+# Copyright (c) 2026 Synaptics Incorporated
+# SPDX-License-Identifier: Apache-2.0
+
+config SYNA_BTSS_IPC_TRANSPORT
+	bool
+	help
+	  Build the common Synaptics BTSS shared-memory ring transport.
+
+config IPC_SERVICE_BACKEND_SYNA_BTSS
+	bool "Synaptics BTSS IPC service backend"
+	default y
+	depends on IPC_SERVICE
+	depends on FLASH
+	depends on DT_HAS_SYNA_BTSS_IPC_ENABLED
+	select SYNA_BTSS_IPC_TRANSPORT
+	help
+	  Enable an IPC Service backend over the SRW1500 MCU-to-BTSS
+	  shared-memory message rings and doorbell interrupt. The first-stage
+	  implementation exposes one HCI endpoint while reserving an endpoint
+	  table for future Bluetooth, ZigBee, and OpenThread channels.
+
+config IPC_SERVICE_BACKEND_SYNA_BTSS_MAX_ENDPOINTS
+	int "Maximum Synaptics BTSS IPC endpoints"
+	depends on IPC_SERVICE_BACKEND_SYNA_BTSS
+	default 4
+	range 1 8
+
+config IPC_SERVICE_BACKEND_SYNA_BTSS_RX_BLOCKS
+	int "Synaptics BTSS IPC deferred RX blocks"
+	depends on IPC_SERVICE_BACKEND_SYNA_BTSS
+	default 64
+	range 4 256
+
+config IPC_SERVICE_BACKEND_SYNA_BTSS_RX_STACK_SIZE
+	int "Synaptics BTSS IPC RX thread stack size"
+	depends on IPC_SERVICE_BACKEND_SYNA_BTSS
+	default 2048
+
+config IPC_SERVICE_BACKEND_SYNA_BTSS_RX_PRIORITY
+	int "Synaptics BTSS IPC RX cooperative priority"
+	depends on IPC_SERVICE_BACKEND_SYNA_BTSS
+	default 8
+	range 0 15
+
+#rsource "bt_ipc_driver/kconfig"

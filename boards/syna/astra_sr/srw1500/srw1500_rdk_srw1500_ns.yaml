@@ -1,0 +1,21 @@
+#
+# Copyright (c) 2026 Synaptics Incorporated
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+
+identifier: srw1500_rdk/srw1500/ns
+name: Syna SRW1500 RDK (Non-Secure)
+type: mcu
+arch: arm
+ram: 384
+flash: 2560
+toolchain:
+  - zephyr
+supported:
+  - gpio
+  - i2c
+  - spi
+  - watchdog
+  - counter
+vendor: synaptics

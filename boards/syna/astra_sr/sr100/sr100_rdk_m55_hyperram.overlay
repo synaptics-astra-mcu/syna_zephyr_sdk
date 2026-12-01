@@ -1,0 +1,56 @@
+/*
+ * Copyright (c) 2026 Synaptics Incorporated
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*chosen {
+	/delete-property/ zephyr,flash-controller;
+};*/
+
+&xspi {
+	compatible = "cdns,xspi-memc";
+	pinctrl-0 = <&xspi_data0 &xspi_data1 &xspi_data2 &xspi_data3
+		     &xspi_data4 &xspi_data5 &xspi_data6 &xspi_data7
+		     &xspi_dqs &xspi_clk &xspi_clk_n &xspi_cs0 &xspi_cs1>;
+	pinctrl-names = "default";
+	phy-dqs-timing = <0x00000404>; /* Use DQS from device */
+	reset-gpios = <&gpio_exp0 10 GPIO_ACTIVE_HIGH>;
+	stig-chip-select = <1>;
+	/delete-property/ erase-block-size;
+	/delete-property/ write-block-size;
+	/delete-property/ dmas;
+	/delete-property/ io-mode;
+	/delete-property/ quad-enable-bit;
+	/delete-property/ quad-read-sr2-command;
+	status = "okay";
+};
+
+&flash1 {
+	status = "disabled";
+};
+
+&xspi_data4 {
+	bias-pull-down;
+	drive-strength = <3>;
+};
+
+&xspi_data5 {
+	bias-pull-down;
+	drive-strength = <3>;
+};
+
+&xspi_data6 {
+	bias-pull-down;
+	drive-strength = <3>;
+};
+
+&xspi_data7 {
+	bias-pull-down;
+	drive-strength = <3>;
+};
+
+&xspi_cs1 {
+	bias-pull-down;
+	drive-strength = <3>;
+};

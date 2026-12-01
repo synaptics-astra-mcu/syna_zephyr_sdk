@@ -1,0 +1,9 @@
+board:
+  name: sl2619_coral
+  full_name: Synaptics SL2619 Coralboard
+  vendor: synaptics
+  socs:
+  - name: sl2619
+    variants:
+    - name: ddrless
+      cpucluster: a55

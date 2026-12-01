@@ -1,0 +1,93 @@
+/*
+ * Copyright (c) 2026 Synaptics Incorporated
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/delete-node/ &sram_heap0;
+/delete-node/ &boot_partition;
+/delete-node/ &slot0_partition;
+
+/ {
+	chosen {
+		/delete-property/ zephyr,dtcm;
+		zephyr,sram = &dtcm0;
+		zephyr,sram-code = &sram_text0;
+		zephyr,flash = &recovery_flash;
+		zephyr,flash-controller = &recovery_controller;
+		zephyr,code-partition = &sram_text0;
+		zephyr,uart-mcumgr = &uart1;
+	};
+
+	sram_text0: sram_text@320f2000 {
+		compatible = "soc-nv-flash", "mmio-sram";
+		reg = <0x320f2000 0x0000e000>;
+		write-block-size = <1>;
+		erase-block-size = <0x1000>;
+	};
+
+	recovery_slot: memory@32010000 {
+		compatible = "zephyr,memory-region";
+		reg = <0x32010000 0xa0000>;
+		zephyr,memory-region = "RECOVERY_SLOT";
+	};
+
+	recovery_controller: recovery-controller {
+		compatible = "zephyr,sim-flash";
+		memory-region = <&recovery_slot>;
+		erase-value = <0xff>;
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		recovery_flash: flash@0 {
+			compatible = "soc-nv-flash";
+			reg = <0 0xa0000>;
+			write-block-size = <1>;
+			erase-block-size = <0x1000>;
+			partitions {
+				compatible = "fixed-partitions";
+				#address-cells = <1>;
+				#size-cells = <1>;
+				slot0_partition: partition@0 {
+					label = "image-0";
+					reg = <0 0xa0000>;
+				};
+			};
+		};
+	};
+};
+
+&dtcm0 {
+	compatible = "mmio-sram";
+	/delete-property/ zephyr,memory-region;
+};
+
+&sram_data0 {
+	status = "disabled";
+};
+
+&itcm0 {
+	status = "disabled";
+};
+
+&xspi {
+	/delete-node/ partitions;
+	status = "disabled";
+};
+
+&sdio_device0 {
+	status = "okay";
+};
+
+&otf_cache {
+	status = "disabled";
+};
+
+&customer_sram0 {
+	status = "okay";
+};
+
+&npu_sram0 {
+	status = "okay";
+};

@@ -1,0 +1,21 @@
+# Copyright (C) 2026 Synaptics Incorporated.
+# SPDX-License-Identifier: Apache-2.0
+
+description: Synaptics SL261X trigger / mailbox
+
+compatible: "syna,mbox-sl261x"
+
+include: [base.yaml, mailbox-controller.yaml]
+
+properties:
+  reg:
+    required: true
+
+  interrupts:
+    required: true
+
+  offset:
+    type: int
+
+mbox-cells:
+  - channel

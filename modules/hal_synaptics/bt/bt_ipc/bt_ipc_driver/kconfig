@@ -1,0 +1,19 @@
+config BT_IPC_INCLUDE
+    bool "BT_IPC_INCLUDE"
+    default n
+    help
+        This config includes BT submodule
+
+config BT_IPC_DEBUG
+    bool "BT IPC Debug Output"
+    default n
+    depends on BT_IPC_INCLUDE
+    help
+        Enable debug output for Bluetooth IPC driver and related applications
+
+config BT_SECURE_BOOT
+    bool "BT_SECURE_BOOT"
+    default n
+    depends on BT_IPC_INCLUDE
+    help
+        This config enables BT secure boot

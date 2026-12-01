@@ -1,0 +1,26 @@
+diff --git a/modules/trusted-firmware-m/CMakeLists.txt b/modules/trusted-firmware-m/CMakeLists.txt
+index c7fe3b0b67d..edee649925c 100644
+--- a/modules/trusted-firmware-m/CMakeLists.txt
++++ b/modules/trusted-firmware-m/CMakeLists.txt
+@@ -599,6 +599,21 @@ if(CONFIG_BUILD_WITH_TFM)
+     set(NS_BIN_APP_FILE ${CMAKE_BINARY_DIR}/zephyr/${KERNEL_BIN_NAME})
+   endif()
+ 
++  get_property(TFM_NS_HEX_ADDRESS_OFFSET TARGET zephyr_property_target
++    PROPERTY TFM_NS_HEX_ADDRESS_OFFSET)
++  if(TFM_NS_HEX_ADDRESS_OFFSET)
++    set(NS_HEX_TFM_INPUT_FILE ${CMAKE_BINARY_DIR}/zephyr/zephyr_ns_tfm_alias.hex)
++    set_property(GLOBAL APPEND PROPERTY extra_post_build_commands
++      COMMAND ${CMAKE_OBJCOPY} --input-target=ihex --output-target=ihex
++        --change-addresses=${TFM_NS_HEX_ADDRESS_OFFSET}
++        ${NS_HEX_APP_FILE} ${NS_HEX_TFM_INPUT_FILE}
++    )
++    set_property(GLOBAL APPEND PROPERTY extra_post_build_byproducts
++      ${NS_HEX_TFM_INPUT_FILE}
++    )
++    set(NS_HEX_APP_FILE ${NS_HEX_TFM_INPUT_FILE})
++  endif()
++
+   if(NOT CONFIG_TFM_BL2)
+     # Default: use unsigned TF-M secure image for merging
+     set(TFM_S_MERGE_HEX_FILE $<TARGET_PROPERTY:tfm,TFM_S_HEX_FILE>)

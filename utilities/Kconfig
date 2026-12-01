@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+
+rsource "nvm/Kconfig"
+rsource "fw_update/Kconfig"
+rsource "flash_aux/Kconfig"
+rsource "host_api/Kconfig"
+rsource "synaprot_services/Kconfig"
+
+config SYNA_UART_CMUX
+	bool "Synaptics UART CMUX transport"
+	depends on UART_INTERRUPT_DRIVEN
+	select MODEM_MODULES
+	select MODEM_CMUX
+	select MODEM_CMUX_DEFAULT_MTU_127
+	select MODEM_BACKEND_UART
+	select MODEM_BACKEND_UART_ISR
+	help
+	  Build the UART1 CMUX transport as an SDK utility, independently of
+	  Wi-Fi and MHD APPS. Applications register callbacks for channels 1..4.
+	  This transport exclusively owns UART1 while active; do not attach a
+	  raw UART consumer or console to the same UART.

@@ -1,0 +1,26 @@
+/*
+ * Copyright (c) 2026 Synaptics Incorporated
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+&data_uc0 {
+    zephyr,memory-attr = <DT_MEM_ARM_MPU_RAM_NOCACHE>;
+};
+
+/* This board profile uses the signed OTP V2 APBL's nonsecure SRAM window. */
+/ {
+    /delete-node/ memory@22040000;
+    /delete-node/ memory@32010000;
+
+    sram_data0: sram_data@32010000 {
+        compatible = "mmio-sram";
+        reg = <0x32010000 0x00050000>; /* 256 KB for data */
+    };
+
+    sram_heap0: memory@220a0000 {
+        compatible = "zephyr,memory-region", "arm,sram_heap";
+        reg = <0x220a0000 0x00050000>;
+        zephyr,memory-region = "SRAM_HEAP";
+    };
+};

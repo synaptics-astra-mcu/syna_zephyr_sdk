@@ -1,0 +1,18 @@
+# Copyright (c) 2025 Synaptics Incorporated
+# SPDX-License-Identifier: Apache-2.0
+
+rsource "drivers/Kconfig"
+rsource "subsys/Kconfig"
+rsource "utilities/Kconfig"
+rsource "boards/syna/astra_sr/srw1500/Kconfig.tfm_appcrypto"
+rsource "modules/hal_synaptics/bt/bt_ipc/Kconfig"
+rsource "modules/hal_synaptics/con_boot/Kconfig"
+
+config SYNA_RWL_CMUX
+	bool "Use CMUX for the SRW1500 RWL UART transport"
+	depends on UART_INTERRUPT_DRIVEN
+	select SYNA_UART_CMUX
+	help
+	  Route RWL over CMUX DLCI 2 on UART1. Disable for the raw UART
+	  transport. Keep immediate modem debug logging disabled to avoid
+	  delaying the Linux peer's handshake deadlines.

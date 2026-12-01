@@ -1,0 +1,261 @@
+/*
+ * Copyright (c) 2026 Synaptics Incorporated
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/* Non-Secure application devicetree for the TF-M split build.
+ * Starts from the existing single-image board DTS and only carves out the
+ * nodes that must stay in the Secure/TF-M domain. Everything else (UART,
+ * GPIO, I2C, SPI, timers, watchdog, xSPI, ...) remains Non-Secure, matching
+ * the "all platform/peripheral drivers run NS" requirement.
+ *
+ * NOTE: srw1500_rdk.dts already carries the /dts-v1/ tag; do not repeat it
+ * here or dtc will see two version tags in the preprocessed output.
+ */
+#define SRW1500_NS_DTS
+#include "srw1500_rdk.dts"
+
+/ {
+	chosen {
+		zephyr,entropy = &trng0;
+		zephyr,itcm = &itcm_ns;
+	};
+
+	psa_rng: psa-rng {
+		compatible = "zephyr,psa-crypto-rng";
+		status = "disabled";
+	};
+};
+
+/* NS aliases from nexus_srw1500_memmap.h; TF-M ppc_init_cfg() grants these to NS. */
+&xspi {
+	reg = <0x48050000 0x2000>, <0x28000000 0x02000000>;
+	/* The aperture base is Secure; use the NS, uncached flash-test window. */
+	cdns,sdma-window-offset = <0x680000>;
+};
+
+/* Inherited from srw1500.dtsi; keep the LittleFS partition in the NS DTS.
+ * TF-M attributes its 0x28... alias as NS in SAU and xSPI MPC configuration.
+ */
+&storage_partition {
+	status = "okay";
+};
+
+&clkctrl {
+	reg = <0x48025600 0x44>, <0x48024600 0x0c>, <0x49001034 0x08>;
+};
+
+&reset {
+	reg = <0x48025400 0x0c>, <0x48024418 0x0c>;
+};
+
+&ggc {
+	reg = <0x49001000 0x1000>;
+};
+
+&ggc_reset {
+	reg = <0x49001030 0x04>, <0x49001030 0x04>;
+};
+
+&gbl_sec {
+	reg = <0x48024000 0x1000>;
+};
+
+&gbl {
+	reg = <0x48025000 0x1000>;
+};
+
+&sec_ctrl {
+	reg = <0x48020000 0x1000>;
+};
+
+&gsc {
+	reg = <0x49000000 0x1000>;
+};
+
+&uart0 {
+	reg = <0x48030000 0x1000>;
+};
+
+&uart1 {
+	reg = <0x48031000 0x1000>;
+};
+
+&uart2 {
+	reg = <0x48032000 0x1000>;
+};
+
+&timer_slowclk {
+	reg = <0x4800E000 0x1000>;
+};
+
+&gpio0 {
+	reg = <0x48038000 0x1000>;
+};
+
+&gpio1 {
+	reg = <0x48039000 0x1000>;
+};
+
+&gpio2 {
+	reg = <0x4803A000 0x1000>;
+};
+
+&gpio3 {
+	reg = <0x4803B000 0x1000>;
+};
+
+&i2c0 {
+	reg = <0x48035000 0x1000>;
+};
+
+&spi0 {
+	reg = <0x48034000 0x1000>;
+};
+
+&i2cs0 {
+	reg = <0x49009000 0x1000>;
+};
+
+&sys_counter {
+	reg = <0x4800C000 0x1000>;
+};
+
+&sdio_device0 {
+	reg = <0x49030000 0x1000>;
+};
+
+&otf_cache {
+	reg = <0x40016000 0x1000>;
+};
+
+&pinctrl_gbl {
+	reg = <0x49001000 0x10>, <0x49001010 0x20>;
+};
+
+&fc {
+	reg = <0x48011000 0x1000>;
+};
+
+&timer0 {
+	reg = <0x48000000 0x1000>;
+};
+
+&timer1 {
+	reg = <0x48001000 0x1000>;
+};
+
+&timer2 {
+	reg = <0x48002000 0x1000>;
+};
+
+&timer3 {
+	reg = <0x48003000 0x1000>;
+};
+
+&timer4 {
+	reg = <0x48004000 0x1000>;
+};
+
+&watchdog0 {
+	reg = <0x48006000 0x2000>;
+};
+
+&watchdog1 {
+	reg = <0x48008000 0x2000>;
+};
+
+&watchdog2 {
+	reg = <0x4800A000 0x2000>;
+};
+
+&watchdog_slowclk {
+	reg = <0x4800F000 0x1000>;
+};
+
+&timer_slowclk {
+	reg = <0x4800E000 0x1000>;
+};
+
+&pwm0 {
+	reg = <0x48040000 0x1000>;
+};
+
+&ethosu {
+    reg = <0x4901d000 0x1000>;
+
+    /delete-property/ secure-enable;
+    /delete-property/ privilege-enable;
+};
+
+&zephyr_udc0 {
+	reg = <0x49010000 0x10000>, <0x4901b004 0x04>;
+};
+
+&otp0 {
+	reg = <0x40010000 0x1300>;
+};
+
+&trng0 {
+	reg = <0x4001D000 0x1000>;
+	/delete-property/ clocks;
+	/delete-property/ resets;
+};
+
+/* Secure ITCM alias (lower 64 KiB, TF-M); NS uses itcm_ns at 0x00010000. */
+&itcm0 {
+	status = "okay";
+};
+
+&dtcm0 {
+	reg = <0x20010000 0x00010000>;
+};
+
+&sram_data0 {
+	reg = <0x22010000 0x00030000>;
+};
+
+&sram_heap0 {
+	reg = <0x22040000 0x00050000>;
+};
+
+&customer_sram0 {
+	reg = <0x22090000 0x00030000>;
+};
+
+&npu_sram0 {
+	reg = <0x220C0000 0x00040000>;
+};
+
+/*
+&mpc_sram {
+	reg = <0x44000000 0x1000>;
+};
+
+
+&mpc_xspi {
+	reg = <0x48081000 0x1000>;
+};
+*/
+
+&ppu {
+	reg = <0x48012000 0x1000>;
+};
+
+&gci {
+	reg = <0x49031000 0x1000>;
+};
+
+
+
+/* The Secure Island mailbox (SPROT_MBOX) is the trust anchor link used for
+ * ECDSA verification and other security-policy requests. It is owned by the
+ * TF-M Secure partition (see platform port TODO), not the NS application.
+ * Re-enable it here only once a "syna_secure_island" TF-M secure partition
+ * exposes it through a PSA service instead of direct NS register access.
+ */
+&sprot_mbox {
+	reg = <0x40014000 0x1000>, <0x48021000 0x1000>;
+	status = "disabled";
+};

@@ -1,0 +1,45 @@
+/*
+ * Copyright (c) 2026 Synaptics Incorporated
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+/delete-node/ &sram_data0;
+/delete-node/ &sram_heap0;
+
+/* The SRAM+TFM app layout reuses these physical banks for NS code/data/heap. */
+&customer_sram0 {
+	status = "disabled";
+};
+
+&npu_sram0 {
+	status = "disabled";
+};
+
+/ {
+	chosen {
+		/delete-property/ zephyr,flash-controller;
+		zephyr,sram-code = &sram_text0;
+		zephyr,flash = &sram_text0;
+		zephyr,code-partition = &sram_text0;
+		erase-block-size = <0x1000>;
+	};
+
+	sram_text0: sram_text@22060000 {
+		compatible = "soc-nv-flash", "mmio-sram";
+		reg = <0x22060000 0x40000>;
+		write-block-size = <1>;
+		erase-block-size = <0x1000>;
+	};
+
+	sram_data0: sram_data@220a0000 {
+		compatible = "mmio-sram";
+		reg = <0x220a0000 0x30000>;
+	};
+
+	sram_heap0: memory@220d0000 {
+		compatible = "zephyr,memory-region", "arm,sram_heap";
+		reg = <0x220d0000 0x20000>;
+		zephyr,memory-region = "SRAM_HEAP";
+	};
+
+};

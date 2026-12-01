@@ -1,0 +1,118 @@
+/*
+ * Copyright (c) 2026 Synaptics Incorporated
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/dts-v1/;
+#include <arm/syna/astra_sr/srw1500.dtsi>
+#include <arm/syna/astra_sr/srw1500_pinctrl.dtsi>
+
+/ {
+	model = "srw1500 MCUboot";
+	compatible = "syna,srw1500-mcuboot";
+
+	chosen {
+		zephyr,console = &uart0;
+		zephyr,shell-uart = &uart0;
+		zephyr,flash = &xspi;
+		zephyr,flash-controller = &xspi;
+		zephyr,code-partition = &boot_partition;
+		zephyr,entropy = &trng0;
+		zephyr,sram = &sram_data0;
+		zephyr,itcm = &itcm0;
+		zephyr,dtcm = &dtcm0;
+		zephyr,uart-mcumgr = &uart1;
+		sprot-mbox = &sprot_mbox;
+	};
+};
+
+&itcm0 {
+	status = "okay";
+};
+
+&dtcm0 {
+	status = "okay";
+};
+
+&uart0 {
+	current-speed = <230400>;
+	pinctrl-0 = <&RF_SW_CTRL_6__GPIO20 &RF_SW_CTRL_5__GPIO21
+		     &SDIO_CMD__UART0_TX &SDIO_DATA_0__UART0_RX>;
+	pinctrl-names = "default";
+	status = "okay";
+};
+
+&uart1 {
+	pinctrl-0 = <&GPADC_IN2__UART1_TX &GPADC_IN3__UART1_RX
+		     &GPADC_IN1__UART1_CTS &GPADC_IN0__UART1_RTS>;
+	pinctrl-names = "default";
+	hw-flow-control;
+	status = "okay";
+};
+
+&xspi {
+	compatible = "cdns,xspi", "soc-nv-flash";
+	pinctrl-0 = <&BT_HOST_WAKE__XSPI_DQS &BT_DEV_WAKE__XSPI_CS1
+		     &BT_I2S_DI__XSPI_DATA0 &BT_I2S_WS__XSPI_DATA1
+		     &BT_I2S_DO__XSPI_DATA2 &BT_I2S_CLK__XSPI_DATA3
+		     &BT_UART_RXD__XSPI_DATA4 &BT_UART_TXD__XSPI_DATA5
+		     &BT_UART_RTS_N__XSPI_DATA6 &BT_UART_CTS_N__XSPI_DATA7
+		     &BT_CLK_REQ__XSPI_CS0 &MCU_GPIO_11__XSPI_CLK
+		     &MCU_GPIO_12__XSPI_CLKN>;
+	pinctrl-names = "default";
+	status = "okay";
+
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		boot_partition: partition@2b000 {
+			label = "mcuboot";
+			reg = <0x0002B000 0x00010000>;
+		};
+
+		slot0_partition: partition@72000 {
+			label = "image-0";
+			reg = <0x00072000 0x0028E000>;
+		};
+	};
+};
+
+&otf_cache {
+	status = "okay";
+};
+
+&sau_cfg {
+	status = "okay";
+};
+
+&mpc_sram {
+	status = "okay";
+};
+
+&ppc_p0 {
+	status = "okay";
+};
+
+&ppc_p1 {
+	status = "okay";
+};
+
+&ppc_exp0 {
+	status = "okay";
+};
+
+&ppc_exp1 {
+	status = "okay";
+};
+
+&ppc_p2 {
+	status = "disabled";
+};
+
+&sprot_mbox {
+	syna,mailbox-role = "tee";
+	status = "okay";
+};

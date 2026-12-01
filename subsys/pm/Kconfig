@@ -1,0 +1,13 @@
+# Copyright (c) 2026 Synaptics Incorporated
+# SPDX-License-Identifier: Apache-2.0
+
+config SM_PM
+	bool "System Manager Power Management"
+	default n
+	depends on SOC_SL2619_M52 && ASOC && DDR && SECLIB && MBOX
+	help
+	    This config enables the syna pm services module
+
+module = SM_PM
+module-str = sm_pm
+source "subsys/logging/Kconfig.template.log_config"

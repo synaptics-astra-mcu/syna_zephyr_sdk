@@ -1,0 +1,508 @@
+/*
+ * Copyright (c) 2026 Synaptics Incorporated
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/dts-v1/;
+
+#include <mem.h>
+#include <freq.h>
+#include <arm/armv8.1-m.dtsi>
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/i2c/i2c.h>
+#include <zephyr/dt-bindings/clock/syna_sl261x_clock.h>
+#include <zephyr/dt-bindings/reset/syna_sl261x_reset.h>
+
+/ {
+	cpus {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		cpu_m52: cpu@0 {
+			compatible = "arm,cortex-m52";
+			device_type = "cpu";
+			reg = <0>;
+			clock-frequency = <200000000>;
+		};
+	};
+
+	itcm: memory@10000000 {
+		compatible = "mmio-sram";
+		reg = <0x10000000 DT_SIZE_K(256)>;
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges = <0x0 0x10000000 DT_SIZE_K(256)>;
+	};
+
+	dtcm: memory@30000800 {
+		compatible = "mmio-sram";
+		reg = <0x30000800 DT_SIZE_K(254)>;
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges = <0x0 0x30000800 DT_SIZE_K(254)>;
+	};
+
+	soc {
+		interrupt-parent = <&nvic>;
+
+		gcr: clock-controller@48025600 { /* GBL */
+			reg = <0x48025600 0x44>; /* CLK_GEN */
+			compatible = "syna,sl261x-clock";
+			#clock-cells = <1>;
+			status = "okay";
+		};
+
+		reset: reset-controller@48025400 { /* GBL */
+			reg = <0x48025400 0x0c>; /* RST_SYNC */
+			compatible = "syna,sl261x-reset";
+			#reset-cells = <1>;
+			status = "okay";
+		};
+
+		hwinfo0: hwinfo@d7e10000 {
+			compatible = "syna,sl261x-hwinfo";
+			reg = <0xd7e10000 0xc>;
+			reg-names = "global";
+			status = "disabled";
+		};
+
+		dma0: dma@50000000 { /* SDMA */
+			compatible = "arm,dma-350";
+			reg = <0x50000000 0x2000>;
+			interrupts = <16 0>, <17 0>;
+				     /* Combined NoSec: 18 */
+				     /* Combined Sec: 19 */
+				     /* Sec Violation Err: 20 */
+			dma-channels = <2>;
+			#dma-cells = <1>;
+			status = "disabled";
+		};
+
+		dma1: dma@50004000 { /* PDMA / SM */
+			compatible = "arm,dma-350";
+			reg = <0x50004000 0x4000>;
+			interrupts = <33 0>, <34 0>, <35 0>, <36 0>,
+				     <37 0>, <38 0>, <39 0>, <40 0>,
+				     <41 0>, <42 0>, <43 0>, <44 0>,
+				     <45 0>, <46 0>, <47 0>, <48 0>,
+				     <49 0>, <50 0>, <51 0>, <52 0>,
+				     <53 0>, <54 0>, <55 0>, <56 0>,
+				     <57 0>, <58 0>, <59 0>, <60 0>,
+				     <61 0>, <62 0>, <63 0>, <64 0>;
+				     /* Combined NoSec: 65 */
+				     /* Combined Sec: 66 */
+				     /* Sec Violation Err: 67 */
+			dma-channels = <32>;
+			#dma-cells = <1>;
+			status = "disabled";
+		};
+
+		pinctrl_gbl: pin-controller@d7e18000 {
+			compatible = "syna,sl261x-pinctrl";
+			reg = <0xd7e18000 0x18>, <0xd7e18800 0xf0>;
+			reg-names = "pinmux", "pincfg";
+		};
+
+		ictl0: ictl0@d7f08000 {
+			compatible = "snps,designware-intc";
+			interrupt-controller;
+			#interrupt-cells = <3>; // irq, sense, priority
+			reg = <0xd7f08000 0x400>;
+			interrupts = <193 0>;
+			num-irqs = <64>;
+		};
+
+		ictl1: ictl1@d7f09000 {
+			compatible = "snps,designware-intc";
+			interrupt-controller;
+			#interrupt-cells = <3>;
+			reg = <0xd7f09000 0x400>;
+			interrupts = <194 0>;
+			num-irqs = <64>;
+		};
+
+		ictl2: ictl2@d7f0a000 {
+			compatible = "snps,designware-intc";
+			interrupt-controller;
+			#interrupt-cells = <3>;
+			reg = <0xd7f0a000 0x400>;
+			interrupts = <195 0>;
+			num-irqs = <32>;
+		};
+
+		pinctrl_sm: pin-controller@48025b00 {
+			compatible = "syna,sl261x-pinctrl";
+			reg = <0x48025b00 0x10>, <0x48025c00 0xa4>;
+			reg-names = "pinmux", "pincfg";
+		};
+
+		ns16550_uart0: uart@48030000 { // Synopsys DW_apb_uart 4.04a
+			compatible = "ns16550";
+			reg = <0x48030000 0x1000>;
+			current-speed = <115200>;
+			interrupts = <85 0>;
+			reg-shift = <2>;
+			clocks = <&gcr SYNA_UART0_CLK>;
+			resets = <&reset SYNA_UART0_RST>;
+			status = "disabled";
+		};
+
+		ns16550_uart1: uart@48031000 {
+			compatible = "ns16550";
+			reg = <0x48031000 0x1000>;
+			current-speed = <115200>;
+			interrupts = <86 0>;
+			reg-shift = <2>;
+			clocks = <&gcr SYNA_UART1_CLK>;
+			resets = <&reset SYNA_UART1_RST>;
+			status = "disabled";
+		};
+
+		ns16550_uart2: uart@48032000 {
+			compatible = "ns16550";
+			reg = <0x48032000 0x1000>;
+			current-speed = <115200>;
+			interrupts = <87 0>;
+			clocks = <&gcr SYNA_UART2_CLK>;
+			resets = <&reset SYNA_UART2_RST>;
+			reg-shift = <2>;
+			status = "disabled";
+		};
+
+		ns16550_uart3: uart@48033000 {
+			compatible = "ns16550";
+			reg = <0x48033000 0x1000>;
+			current-speed = <115200>;
+			interrupts = <88 0>;
+			clocks = <&gcr SYNA_UART3_CLK>;
+			resets = <&reset SYNA_UART3_RST>;
+			reg-shift = <2>;
+			status = "disabled";
+		};
+
+		i2c0: i2c@48035000 { // Synopsys DW_apb_i2c-2.05a
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,designware-i2c";
+			clocks = <&gcr SYNA_I2C0_CLK>;
+			clock-frequency = <I2C_BITRATE_STANDARD>;
+			resets = <&reset SYNA_I2C0M_RST>;
+			reg = <0x48035000 0x1000>;
+			interrupts = <90 0>;
+			status = "disabled";
+		};
+
+		i3c: i3c@48037000 {
+			#address-cells = <3>;
+			#size-cells = <0>;
+			compatible = "snps,designware-i3c";
+			clocks = <&gcr SYNA_I3C_CLK>;
+			reg = <0x48037000 0x1000>;
+			status = "disabled";
+		};
+
+		xspi: flash-controller@48050000 {
+			#address-cells = <0x1>;
+			#size-cells = <0x0>;
+			compatible = "cdns,xspi";
+			reg = <0x48050000 0x2000>,
+			      <0x28000000 0x1600000>;
+			reg-names = "xspi_reg", "xspi_xip";
+			interrupts = <99 0>;
+			assigned-clock-rates = <DT_FREQ_M(133)>;
+			status = "disabled";
+			erase-block-size = <4096>;
+			write-block-size = <1>;
+		};
+
+		spim: spi@48034000 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,designware-spi";
+			clocks = <&gcr SYNA_SPIM_CLK>;
+			reg = <0x48034000 0x88>;
+			interrupts = <89 3>;
+			fifo-depth = <16>;
+			max-xfer-size = <32>;
+			clock-frequency = <DT_FREQ_M(100)>;
+			status = "disabled";
+		};
+
+		i2c1: i2c@48036000 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,designware-i2c";
+			clocks = <&gcr SYNA_I2C1_CLK>;
+			clock-frequency = <I2C_BITRATE_STANDARD>;
+			resets = <&reset SYNA_I2C1M_RST>;
+			reg = <0x48036000 0x1000>;
+			interrupts = <91 0>;
+			status = "disabled";
+		};
+
+		gpio0: gpio@48038000 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,designware-gpio";
+			reg = <0x48038000 0x80>;
+			interrupts = <92 2>;
+			ngpios = <16>;
+			gpio-controller;
+			#gpio-cells = <2>;
+			status = "disabled";
+		};
+
+		gpio1: gpio@48039000 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,designware-gpio";
+			reg = <0x48039000 0x80>;
+			interrupts = <93 2>;
+			ngpios = <8>;
+			gpio-controller;
+			#gpio-cells = <2>;
+			status = "disabled";
+		};
+
+		gpio2: gpio@4803a000 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,designware-gpio";
+			reg = <0x4803a000 0x80>;
+			interrupts = <94 2>;
+			ngpios = <8>;
+			gpio-controller;
+			#gpio-cells = <2>;
+			status = "disabled";
+		};
+
+		gpio3: gpio@4803b000 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,designware-gpio";
+			reg = <0x4803b000 0x80>;
+			interrupts = <95 2>;
+			ngpios = <8>;
+			gpio-controller;
+			#gpio-cells = <2>;
+			status = "disabled";
+		};
+
+		agpio0: gpio@d7f07000 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,designware-gpio";
+			reg = <0xd7f07000 0x80>;
+			interrupts = <18 0 0>;
+			interrupt-parent = <&ictl0>;
+			ngpios = <32>;
+			gpio-controller;
+			#gpio-cells = <2>;
+			status = "disabled";
+		};
+
+		agpio1: gpio@d7f0e000 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,designware-gpio";
+			reg = <0xd7f0e000 0x80>;
+			interrupts = <14 0 0>; /* 206 */
+			interrupt-parent = <&ictl2>;
+			ngpios = <32>;
+			gpio-controller;
+			#gpio-cells = <2>;
+			status = "disabled";
+		};
+
+		spis: spi@4803d000 { /* slave */
+			#address-cells = <1>;
+			#size-cells = <0>;
+			compatible = "snps,designware-spi";
+			reg = <0x4803d000 0x88>;
+			interrupts = <97 3>;
+			fifo-depth = <8>;
+			max-xfer-size = <32>;
+			clock-frequency = <DT_FREQ_M(200)>;
+			status = "disabled";
+		};
+
+		trng0: rng@5001d000 {
+			compatible = "snps,dwc-trng";
+			reg = <0x5001d000 0x1000>;
+			status = "disabled";
+		};
+
+		ppu: syscon@58012000 {
+			compatible = "syscon";
+			reg = <0x58012000 0x1000>;
+			status = "disabled";
+		};
+
+		sec_ctrl: syscon@58020000 {
+			compatible = "syscon";
+			reg = <0x58020000 0x1000>;
+			status = "disabled";
+		};
+
+		gbl_sec: syscon@58024000 {
+			compatible = "syscon";
+			reg = <0x58024000 0x1000>;
+			status = "disabled";
+		};
+
+		gbl: syscon@48025000 {
+			compatible = "syscon";
+			reg = <0x48025000 0x1000>;
+			status = "disabled";
+		};
+
+		pwm0: pwm@48040000 {
+			compatible = "syna,tcpwm";
+			reg = <0x48040000 0x1000>;
+			gbl = <&gbl>;
+			clocks = <&gcr SYNA_PWM_CLK>;
+			resets = <&reset SYNA_PWM_RST>;
+			clock-frequency = <24000000>;
+			capture-channel = <4>;
+			capture-input = <0>;
+			interrupts = <102 0>, <103 0>, <104 0>, <105 0>,
+				     <106 0>, <107 0>, <108 0>, <109 0>,
+				     <110 0>, <111 0>, <112 0>, <113 0>,
+				     <114 0>, <115 0>, <116 0>;
+			status = "disabled";
+			#pwm-cells = <3>;
+		};
+
+		emmc0: sdhc@d7a00000 {
+			compatible = "snps,mshc", "syna,sl261x-emmc";
+			reg = <0xd7a00000 0x1000>;
+			interrupts = <170 0>;
+			clock-frequency = <200000000>;
+			max-bus-freq = <50000000>;
+			no-dma;
+			status = "disabled";
+		};
+
+		sdhci1: sdhc@d7a01000 {
+			compatible = "snps,mshc";
+			reg = <0xd7a01000 0x1000>;
+			interrupts = <9 0 0>;
+			interrupt-parent = <&ictl0>;
+			clock-frequency = <200000000>;
+			max-bus-freq = <50000000>;
+			no-dma;
+			status = "disabled";
+		};
+
+		sdhci2: sdhc@d7a02000 {
+			compatible = "snps,mshc";
+			reg = <0xd7a02000 0x1000>;
+			interrupts = <11 0 0>;
+			interrupt-parent = <&ictl0>;
+			clock-frequency = <200000000>;
+			max-bus-freq = <50000000>;
+			no-dma;
+			status = "disabled";
+		};
+
+		eth0@d7a04000 { /* GE0 */
+			reg = <0xd7a04000 0x2000>;
+			compatible = "syna,sl261x-ethernet-controller";
+
+			mac0: ethernet {
+				compatible = "syna,dwmac-sl261x";
+				interrupts = <15 0 0>;
+				interrupt-parent = <&ictl0>;
+				status = "disabled";
+			};
+
+			mdio0: mdio {
+				compatible = "snps,dwmac-mdio";
+				#address-cells = <1>;
+				#size-cells = <0>;
+				status = "disabled";
+			};
+		};
+
+		eth1@d7a06000 { /* GE1 */
+			reg = <0xd7a06000 0x2000>;
+			compatible = "syna,sl261x-ethernet-controller";
+
+			mac1: ethernet {
+				compatible = "syna,dwmac-sl261x";
+				interrupts = <16 0 0>;
+				interrupt-parent = <&ictl0>;
+				status = "disabled";
+			};
+
+			mdio1: mdio {
+				compatible = "snps,dwmac-mdio";
+				#address-cells = <1>;
+				#size-cells = <0>;
+				status = "disabled";
+			};
+		};
+
+		usb0: usb0@d7b00000 {
+			reg = <0xd7b00000 0x10000>;
+			compatible = "syna,sl-usb2", "snps,dwc2";
+			interrupts = <164 0>;
+			num-out-eps = <5>;
+			num-in-eps = <5>;
+			ghwcfg1 = <0x00000000>;
+			ghwcfg2 = <0x238dd052>;
+			ghwcfg4 = <0xd210ba20>;
+			status = "disabled";
+		};
+
+		usb1: usb1@d7b20000 {
+			reg = <0xd7b20000 0x10000>;
+			compatible = "syna,sl-usb2", "snps,dwc2";
+			interrupts = <167 0>;
+			num-out-eps = <5>;
+			num-in-eps = <5>;
+			ghwcfg1 = <0x00000000>;
+			ghwcfg2 = <0x238dd052>;
+			ghwcfg4 = <0xd210ba20>;
+			status = "disabled";
+		};
+
+		can0: can@48060000 {
+			compatible = "syna,can";
+			reg = <0x48060000 0x1000>;
+			interrupts = <100 0>;
+			clocks = <&gcr SYNA_CAN0_CLK>;
+			resets = <&reset SYNA_CAN0_RST>;
+			clock-frequency = <200000000>;
+			status = "disabled";
+		};
+
+		can1: can@48061000 {
+			compatible = "syna,can";
+			reg = <0x48061000 0x1000>;
+			interrupts = <101 0>;
+			clocks = <&gcr SYNA_CAN1_CLK>;
+			resets = <&reset SYNA_CAN1_RST>;
+			clock-frequency = <200000000>;
+			status = "disabled";
+		};
+
+		ipc0: ipc@d7e22000 {
+			compatible = "syna,mbox-sl261x";
+			reg = <0xd7e22000 0x60>; // 0x30
+			offset = <0x30>;
+			/* IPC lock: 178 */
+			interrupts = <179 0>, <180 0>, <181 0>, <182 0>;
+			#mbox-cells = <1>;
+		};
+	};
+};
+
+&nvic {
+	arm,num-irq-priority-bits = <3>;
+};
+
+&systick {
+	status = "okay";
+};

@@ -1,0 +1,69 @@
+/*
+ * Copyright (c) 2026 Synaptics, Inc.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/ {
+	vcc_sdhci1: regulator-vcc-sdhci1 {
+		compatible = "regulator-fixed";
+
+		regulator-name = "SD Vcc";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		enable-gpios = <&agpio1 6 GPIO_ACTIVE_HIGH>; /* GPIO48 */
+	};
+
+	vccq_sdhci1: regulator-vccq-sdhci1 {
+		compatible = "regulator-fixed";
+
+		regulator-name = "SD VccQ";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+	};
+
+	vcc_sdhci2: regulator-vcc-sdhci2 {
+		compatible = "regulator-fixed";
+
+		regulator-name = "SD Vcc";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		enable-gpios = <&agpio1 11 GPIO_ACTIVE_HIGH>; /* GPIO53 */
+	};
+
+	vccq_sdhci2: regulator-vccq-sdhci2 {
+		compatible = "regulator-gpio";
+
+		regulator-name = "SD VccQ";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <3300000>;
+		gpios = <&agpio1 13 GPIO_ACTIVE_HIGH>; /* GPIO55 */
+		states = <1800000 0>, <3300000 0>;
+	};
+};
+
+&sdhci1 {
+	pinctrl-0 = <>;
+	pinctrl-names = "default";
+	vmmc-supply = <&vcc_sdhci1>;
+	vmmcq-supply = <&vccq_sdhci1>;
+	status = "okay";
+	// bus-width 4
+};
+
+&sdhci2 {
+	pinctrl-0 = <&sdio2_cmd &sdio2_clk &sdio2_dat0
+		     &sdio2_dat1 &sdio2_dat2 &sdio2_dat3
+		     &sdio2_cdn_b>;
+	pinctrl-names = "default";
+	vmmc-supply = <&vcc_sdhci2>;
+	vmmcq-supply = <&vccq_sdhci2>;
+	status = "okay";
+	// bus-width 4
+
+	sd {
+		compatible = "zephyr,sdmmc-disk";
+		disk-name = "SD";
+		status = "okay";
+	};
+};
