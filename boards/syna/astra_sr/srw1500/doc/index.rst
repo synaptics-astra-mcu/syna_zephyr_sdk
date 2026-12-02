@@ -84,34 +84,41 @@ Programming and Debugging
 Strap settings
 --------------
 
-Use these strap settings for the documented host-boot flow:
+For programming the board, set STRAP 5 high (PU). After programming, set
+STRAP 5 low (PD) before booting from flash. Use these settings for the
+documented host-boot flow:
 
 * STRAP 0: PD
 * STRAP 1: PU
-* STRAP 2: PU while programming; PD when booting from flash
+* STRAP 2: PD
 * STRAP 3: PD
 * STRAP 4: PD
-* STRAP 5: PD
+* STRAP 5: PU while programming; PD when booting from flash
 * STRAP 6: PD
 * STRAP 7: PD
 * STRAP 8: PU
 * STRAP 9: PU
 
-To program the image, set STRAP 2 high, copy the generated
-``srw1500_zephyr_full_flash.bin`` to the directory containing
-``openocd_flash_erase.py``, and run:
+Flashing an XIP image
+---------------------
+
+With STRAP 5 high, flash the generated full-flash image:
 
 .. code-block:: console
 
-   python openocd_flash_erase.py srw1500_zephyr_full_flash.bin
+   python3 openocd_dltre_xspi_open.py <IMAGE_PATH>
 
-When programming completes, set STRAP 2 low and power-cycle the board. Connect
-to UART0 through FTDI interface 0 at 230400 baud.
+Replace ``<IMAGE_PATH>`` with the full path to ``srw1500_zephyr_full_flash.bin``.
+
+When flashing is complete, set STRAP 5 low and reset the board to boot from flash.
 
 Setup
 =====
 
 Use this Linux host setup and workspace initialization:
+.. note::
+
+   Note: The minimum required Python version is 3.12.x.
 
 .. code-block:: console
 
@@ -121,7 +128,9 @@ Use this Linux host setup and workspace initialization:
    source ~/.venvs/syna_zephyr/bin/activate
    python -m pip install --upgrade pip
    python -m pip install pycryptodome pexpect west cmake
-   west init -m https://github.com/syna-eepd/zephyr_srsdk.git --mr main ~/syna_zephyr
+   # In the next command (west init), --mr selects the manifest revision.
+   # Replace main with the required SDK revision's branch name.
+   west init -m https://github.com/synaptics-astra-mcu/syna_zephyr_sdk.git --mr main ~/syna_zephyr
    cd ~/syna_zephyr
    west update --group-filter +optional
    python -m pip install -r zephyr/scripts/requirements.txt
@@ -179,6 +188,13 @@ For example, to select OTP V2:
    CONFIG_OTP_PROVISIONED_DISABLED=n
    CONFIG_OTP_PROVISIONED_ENABLED=n
    CONFIG_OTP_PROVISIONED_V2_ENABLED=y
+
+Smoke Test Cases
+=================
+
+For the full list of ``srw1500_smoke_test`` shell test cases, how to run
+each one, and board rework/wiring notes, see the `SRW1500 Smoke Test Guide
+</samples/srw1500_smoke_test/doc/index.rst>`_.
 
 Wi-Fi Setup
 ===========

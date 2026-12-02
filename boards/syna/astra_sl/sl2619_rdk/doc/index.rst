@@ -147,6 +147,8 @@ Synaptics repositories are added to github and authenticated. Run the following 
 
    west init -m https://github.com/synaptics-astra-mcu/syna_zephyr_srsdk.git --mr main ~/syna_zephyr
 
+The --mr option selects the manifest revision. Replace main with the required
+branch name when building another SDK revision.
 
 **Option 2: .zip file**
 
