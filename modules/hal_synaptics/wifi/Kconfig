@@ -1,0 +1,43 @@
+# Copyright (c) 2026 Synaptics Incorporated
+# SPDX-License-Identifier: Apache-2.0
+# Shared source/package configuration owned by MHD.
+
+config MHD_PACKAGE_HAS_APPS
+    bool
+    default n
+    help
+        Fixed archive capability set by MHD package generation.
+
+config MHD_TEST_ENABLED
+    bool "Build MHD diagnostic support" if !MHD_PACKAGE_HAS_APPS
+    depends on WIFI_ENABLED
+    depends on !WIFI_SYNA || WIFI_BUILD_DEVEL || MHD_PACKAGE_HAS_APPS
+    default y if WIFI_BUILD_DEVEL || MHD_PACKAGE_HAS_APPS
+    default n
+    help
+        Include diagnostic objects and their public APP interfaces in
+        mhd_lib. Zephyr release packages contain only the core library.
+
+config MHD_TPUT_STATS
+    bool
+    default n
+    depends on WIFI_ENABLED
+    help
+        Collect host-side throughput counters for the public snapshot API.
+        Applications can use this option to enable their reporting commands.
+
+config MHD_BUS_AWAKE
+    bool
+    default y
+    depends on WIFI_ENABLED
+    help
+        Enable the public API to hold the WLAN bus awake or release it.
+        Disabled builds provide the API and return MHD_UNSUPPORTED.
+
+config WLAN_RAM_DUMP
+    bool
+    default n
+    depends on WIFI_ENABLED && DAX_FILESYSTEM
+    help
+        Enable dumping WLAN RAM to the WLAN crash-dump flash region
+        when firmware trap is detected in MHD.

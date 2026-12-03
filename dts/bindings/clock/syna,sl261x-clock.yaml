@@ -11,6 +11,11 @@ properties:
   reg:
     required: true
 
+  xspi-clock-divider:
+    type: int
+    default: 16
+    description: Divider for the 300 MHz System Manager xSPI parent clock.
+
   "#clock-cells":
     const: 1
 

@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: Apache-2.0
+
+description: Synaptics SL261x A55 removable SD host controller
+
+compatible: "syna,sl261x-a55-sd"
+
+include: snps,mshc.yaml
+
+properties:
+  reg:
+    description: Host controller registers followed by the SD slot mux register.
+  reg-names:
+    required: true
+    description: Names of the host and slot_mux register ranges.

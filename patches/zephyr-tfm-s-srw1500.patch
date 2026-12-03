@@ -24366,14 +24366,12 @@ index 000000000..ff0890890
 +}
 diff --git a/platform/ext/target/synaptics/srw1500/appcrypto.cmake b/platform/ext/target/synaptics/srw1500/appcrypto.cmake
 new file mode 100644
-index 000000000..829e01efa
+index 000000000..f179e0b3f
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/appcrypto.cmake
-@@ -0,0 +1,87 @@
+@@ -0,0 +1,85 @@
 +#-------------------------------------------------------------------------------
 +# Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
-+#
-+# SPDX-License-Identifier: BSD-3-Clause
 +#-------------------------------------------------------------------------------
 +
 +# Routes the TF-M crypto partition (Mbed TLS 3.6 PSA core) to the SRW1500
@@ -24815,23 +24813,19 @@ index 000000000..fb651de86
 +#endif  /*#ifndef __BCM_CRY_CRC32_H__*/
 diff --git a/platform/ext/target/synaptics/srw1500/appcrypto/bcm/include/crypto/bcm_cry_ecc.h b/platform/ext/target/synaptics/srw1500/appcrypto/bcm/include/crypto/bcm_cry_ecc.h
 new file mode 100644
-index 000000000..be6a8ef26
+index 000000000..883243621
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/appcrypto/bcm/include/crypto/bcm_cry_ecc.h
-@@ -0,0 +1,121 @@
+@@ -0,0 +1,117 @@
 +/*******************************************************************************
-+ *                Copyright 2013, MARVELL SEMICONDUCTOR, LTD.                  *
-+ * THIS CODE CONTAINS CONFIDENTIAL INFORMATION OF MARVELL.                     *
++ *                 2023 Synaptics Incorporated. All Rights Reserved            *
++ * THIS CODE CONTAINS CONFIDENTIAL INFORMATION OF Synaptics.                   *
 + * NO RIGHTS ARE GRANTED HEREIN UNDER ANY PATENT, MASK WORK RIGHT OR COPYRIGHT *
-+ * OF MARVELL OR ANY THIRD PARTY. MARVELL RESERVES THE RIGHT AT ITS SOLE       *
-+ * DISCRETION TO REQUEST THAT THIS CODE BE IMMEDIATELY RETURNED TO MARVELL.    *
-+ * THIS CODE IS PROVIDED "AS IS". MARVELL MAKES NO WARRANTIES, EXPRESSED,      *
++ * OF Synaptics OR ANY THIRD PARTY. Synaptics RESERVES THE RIGHT AT ITS SOLE   *
++ * DISCRETION TO REQUEST THAT THIS CODE BE IMMEDIATELY RETURNED TO Synaptics.  *
++ * THIS CODE IS PROVIDED "AS IS". Synaptics MAKES NO WARRANTIES, EXPRESSED,    *
 + * IMPLIED OR OTHERWISE, REGARDING ITS ACCURACY, COMPLETENESS OR PERFORMANCE.  *
 + *                                                                             *
-+ * MARVELL COMPRISES MARVELL TECHNOLOGY GROUP LTD. (MTGL) AND ITS SUBSIDIARIES,*
-+ * MARVELL INTERNATIONAL LTD. (MIL), MARVELL TECHNOLOGY, INC. (MTI), MARVELL   *
-+ * SEMICONDUCTOR, INC. (MSI), MARVELL ASIA PTE LTD. (MAPL), MARVELL JAPAN K.K. *
-+ * (MJKK), MARVELL ISRAEL LTD. (MSIL).                                         *
 + *******************************************************************************/
 +
 +////////////////////////////////////////////////////////////////////////////////
@@ -26095,23 +26089,19 @@ index 000000000..5b26e5350
 +#endif
 diff --git a/platform/ext/target/synaptics/srw1500/appcrypto/bcm/include/crypto/bcm_misc_math.h b/platform/ext/target/synaptics/srw1500/appcrypto/bcm/include/crypto/bcm_misc_math.h
 new file mode 100644
-index 000000000..0a0ea0d45
+index 000000000..0ecccd1c1
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/appcrypto/bcm/include/crypto/bcm_misc_math.h
-@@ -0,0 +1,37 @@
+@@ -0,0 +1,33 @@
 +/*******************************************************************************
-+ *                Copyright 2013, MARVELL SEMICONDUCTOR, LTD.                  *
-+ * THIS CODE CONTAINS CONFIDENTIAL INFORMATION OF MARVELL.                     *
++ *                 2023 Synaptics Incorporated. All Rights Reserved            *
++ * THIS CODE CONTAINS CONFIDENTIAL INFORMATION OF Synaptics.                   *
 + * NO RIGHTS ARE GRANTED HEREIN UNDER ANY PATENT, MASK WORK RIGHT OR COPYRIGHT *
-+ * OF MARVELL OR ANY THIRD PARTY. MARVELL RESERVES THE RIGHT AT ITS SOLE       *
-+ * DISCRETION TO REQUEST THAT THIS CODE BE IMMEDIATELY RETURNED TO MARVELL.    *
-+ * THIS CODE IS PROVIDED "AS IS". MARVELL MAKES NO WARRANTIES, EXPRESSED,      *
++ * OF Synaptics OR ANY THIRD PARTY. Synaptics RESERVES THE RIGHT AT ITS SOLE   *
++ * DISCRETION TO REQUEST THAT THIS CODE BE IMMEDIATELY RETURNED TO Synaptics.  *
++ * THIS CODE IS PROVIDED "AS IS". Synaptics MAKES NO WARRANTIES, EXPRESSED,    *
 + * IMPLIED OR OTHERWISE, REGARDING ITS ACCURACY, COMPLETENESS OR PERFORMANCE.  *
 + *                                                                             *
-+ * MARVELL COMPRISES MARVELL TECHNOLOGY GROUP LTD. (MTGL) AND ITS SUBSIDIARIES,*
-+ * MARVELL INTERNATIONAL LTD. (MIL), MARVELL TECHNOLOGY, INC. (MTI), MARVELL   *
-+ * SEMICONDUCTOR, INC. (MSI), MARVELL ASIA PTE LTD. (MAPL), MARVELL JAPAN K.K. *
-+ * (MJKK), MARVELL ISRAEL LTD. (MSIL).                                         *
 + *******************************************************************************/
 +
 +////////////////////////////////////////////////////////////////////////////////
@@ -26138,23 +26128,19 @@ index 000000000..0a0ea0d45
 +#endif /*#ifndef __BCM_MISC_MATH_H__*/
 diff --git a/platform/ext/target/synaptics/srw1500/appcrypto/bcm/include/crypto/bcm_misc_string.h b/platform/ext/target/synaptics/srw1500/appcrypto/bcm/include/crypto/bcm_misc_string.h
 new file mode 100644
-index 000000000..7dcb73f24
+index 000000000..50ab3e511
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/appcrypto/bcm/include/crypto/bcm_misc_string.h
-@@ -0,0 +1,35 @@
+@@ -0,0 +1,31 @@
 +/*******************************************************************************
-+ *                Copyright 2013, MARVELL SEMICONDUCTOR, LTD.                  *
-+ * THIS CODE CONTAINS CONFIDENTIAL INFORMATION OF MARVELL.                     *
++ *                 2023 Synaptics Incorporated. All Rights Reserved            *
++ * THIS CODE CONTAINS CONFIDENTIAL INFORMATION OF Synaptics.                   *
 + * NO RIGHTS ARE GRANTED HEREIN UNDER ANY PATENT, MASK WORK RIGHT OR COPYRIGHT *
-+ * OF MARVELL OR ANY THIRD PARTY. MARVELL RESERVES THE RIGHT AT ITS SOLE       *
-+ * DISCRETION TO REQUEST THAT THIS CODE BE IMMEDIATELY RETURNED TO MARVELL.    *
-+ * THIS CODE IS PROVIDED "AS IS". MARVELL MAKES NO WARRANTIES, EXPRESSED,      *
++ * OF Synaptics OR ANY THIRD PARTY. Synaptics RESERVES THE RIGHT AT ITS SOLE   *
++ * DISCRETION TO REQUEST THAT THIS CODE BE IMMEDIATELY RETURNED TO Synaptics.  *
++ * THIS CODE IS PROVIDED "AS IS". Synaptics MAKES NO WARRANTIES, EXPRESSED,    *
 + * IMPLIED OR OTHERWISE, REGARDING ITS ACCURACY, COMPLETENESS OR PERFORMANCE.  *
 + *                                                                             *
-+ * MARVELL COMPRISES MARVELL TECHNOLOGY GROUP LTD. (MTGL) AND ITS SUBSIDIARIES,*
-+ * MARVELL INTERNATIONAL LTD. (MIL), MARVELL TECHNOLOGY, INC. (MTI), MARVELL   *
-+ * SEMICONDUCTOR, INC. (MSI), MARVELL ASIA PTE LTD. (MAPL), MARVELL JAPAN K.K. *
-+ * (MJKK), MARVELL ISRAEL LTD. (MSIL).                                         *
 + *******************************************************************************/
 +
 +////////////////////////////////////////////////////////////////////////////////
@@ -39291,23 +39277,19 @@ index 000000000..8c3396209
 +}
 diff --git a/platform/ext/target/synaptics/srw1500/appcrypto/bcm/source/bcm_cry_ecc.c b/platform/ext/target/synaptics/srw1500/appcrypto/bcm/source/bcm_cry_ecc.c
 new file mode 100644
-index 000000000..ebb3cac08
+index 000000000..418ae2431
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/appcrypto/bcm/source/bcm_cry_ecc.c
-@@ -0,0 +1,563 @@
+@@ -0,0 +1,559 @@
 +/*******************************************************************************
-+ *                Copyright 2013, MARVELL SEMICONDUCTOR, LTD.                  *
-+ * THIS CODE CONTAINS CONFIDENTIAL INFORMATION OF MARVELL.                     *
++ *                 2023 Synaptics Incorporated. All Rights Reserved            *
++ * THIS CODE CONTAINS CONFIDENTIAL INFORMATION OF Synaptics.                   *
 + * NO RIGHTS ARE GRANTED HEREIN UNDER ANY PATENT, MASK WORK RIGHT OR COPYRIGHT *
-+ * OF MARVELL OR ANY THIRD PARTY. MARVELL RESERVES THE RIGHT AT ITS SOLE       *
-+ * DISCRETION TO REQUEST THAT THIS CODE BE IMMEDIATELY RETURNED TO MARVELL.    *
-+ * THIS CODE IS PROVIDED "AS IS". MARVELL MAKES NO WARRANTIES, EXPRESSED,      *
++ * OF Synaptics OR ANY THIRD PARTY. Synaptics RESERVES THE RIGHT AT ITS SOLE   *
++ * DISCRETION TO REQUEST THAT THIS CODE BE IMMEDIATELY RETURNED TO Synaptics.  *
++ * THIS CODE IS PROVIDED "AS IS". Synaptics MAKES NO WARRANTIES, EXPRESSED,    *
 + * IMPLIED OR OTHERWISE, REGARDING ITS ACCURACY, COMPLETENESS OR PERFORMANCE.  *
 + *                                                                             *
-+ * MARVELL COMPRISES MARVELL TECHNOLOGY GROUP LTD. (MTGL) AND ITS SUBSIDIARIES,*
-+ * MARVELL INTERNATIONAL LTD. (MIL), MARVELL TECHNOLOGY, INC. (MTI), MARVELL   *
-+ * SEMICONDUCTOR, INC. (MSI), MARVELL ASIA PTE LTD. (MAPL), MARVELL JAPAN K.K. *
-+ * (MJKK), MARVELL ISRAEL LTD. (MSIL).                                         *
 + *******************************************************************************/
 +
 +////////////////////////////////////////////////////////////////////////////////
@@ -41971,23 +41953,19 @@ index 000000000..0015ff0db
 +}
 diff --git a/platform/ext/target/synaptics/srw1500/appcrypto/bcm/source/bcm_misc_math.c b/platform/ext/target/synaptics/srw1500/appcrypto/bcm/source/bcm_misc_math.c
 new file mode 100644
-index 000000000..47140d1fa
+index 000000000..72bae0b65
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/appcrypto/bcm/source/bcm_misc_math.c
-@@ -0,0 +1,56 @@
+@@ -0,0 +1,52 @@
 +/*******************************************************************************
-+ *                Copyright 2013, MARVELL SEMICONDUCTOR, LTD.                  *
-+ * THIS CODE CONTAINS CONFIDENTIAL INFORMATION OF MARVELL.                     *
++ *                 2023 Synaptics Incorporated. All Rights Reserved            *
++ * THIS CODE CONTAINS CONFIDENTIAL INFORMATION OF Synaptics.                   *
 + * NO RIGHTS ARE GRANTED HEREIN UNDER ANY PATENT, MASK WORK RIGHT OR COPYRIGHT *
-+ * OF MARVELL OR ANY THIRD PARTY. MARVELL RESERVES THE RIGHT AT ITS SOLE       *
-+ * DISCRETION TO REQUEST THAT THIS CODE BE IMMEDIATELY RETURNED TO MARVELL.    *
-+ * THIS CODE IS PROVIDED "AS IS". MARVELL MAKES NO WARRANTIES, EXPRESSED,      *
++ * OF Synaptics OR ANY THIRD PARTY. Synaptics RESERVES THE RIGHT AT ITS SOLE   *
++ * DISCRETION TO REQUEST THAT THIS CODE BE IMMEDIATELY RETURNED TO Synaptics.  *
++ * THIS CODE IS PROVIDED "AS IS". Synaptics MAKES NO WARRANTIES, EXPRESSED,    *
 + * IMPLIED OR OTHERWISE, REGARDING ITS ACCURACY, COMPLETENESS OR PERFORMANCE.  *
 + *                                                                             *
-+ * MARVELL COMPRISES MARVELL TECHNOLOGY GROUP LTD. (MTGL) AND ITS SUBSIDIARIES,*
-+ * MARVELL INTERNATIONAL LTD. (MIL), MARVELL TECHNOLOGY, INC. (MTI), MARVELL   *
-+ * SEMICONDUCTOR, INC. (MSI), MARVELL ASIA PTE LTD. (MAPL), MARVELL JAPAN K.K. *
-+ * (MJKK), MARVELL ISRAEL LTD. (MSIL).                                         *
 + *******************************************************************************/
 +
 +////////////////////////////////////////////////////////////////////////////////
@@ -42033,23 +42011,19 @@ index 000000000..47140d1fa
 +}
 diff --git a/platform/ext/target/synaptics/srw1500/appcrypto/bcm/source/bcm_misc_string.c b/platform/ext/target/synaptics/srw1500/appcrypto/bcm/source/bcm_misc_string.c
 new file mode 100644
-index 000000000..bf9be0c28
+index 000000000..be3d61c3e
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/appcrypto/bcm/source/bcm_misc_string.c
-@@ -0,0 +1,69 @@
+@@ -0,0 +1,65 @@
 +/*******************************************************************************
-+ *                Copyright 2013, MARVELL SEMICONDUCTOR, LTD.                  *
-+ * THIS CODE CONTAINS CONFIDENTIAL INFORMATION OF MARVELL.                     *
++ *                 2023 Synaptics Incorporated. All Rights Reserved            *
++ * THIS CODE CONTAINS CONFIDENTIAL INFORMATION OF Synaptics.                   *
 + * NO RIGHTS ARE GRANTED HEREIN UNDER ANY PATENT, MASK WORK RIGHT OR COPYRIGHT *
-+ * OF MARVELL OR ANY THIRD PARTY. MARVELL RESERVES THE RIGHT AT ITS SOLE       *
-+ * DISCRETION TO REQUEST THAT THIS CODE BE IMMEDIATELY RETURNED TO MARVELL.    *
-+ * THIS CODE IS PROVIDED "AS IS". MARVELL MAKES NO WARRANTIES, EXPRESSED,      *
++ * OF Synaptics OR ANY THIRD PARTY. Synaptics RESERVES THE RIGHT AT ITS SOLE   *
++ * DISCRETION TO REQUEST THAT THIS CODE BE IMMEDIATELY RETURNED TO Synaptics.  *
++ * THIS CODE IS PROVIDED "AS IS". Synaptics MAKES NO WARRANTIES, EXPRESSED,    *
 + * IMPLIED OR OTHERWISE, REGARDING ITS ACCURACY, COMPLETENESS OR PERFORMANCE.  *
 + *                                                                             *
-+ * MARVELL COMPRISES MARVELL TECHNOLOGY GROUP LTD. (MTGL) AND ITS SUBSIDIARIES,*
-+ * MARVELL INTERNATIONAL LTD. (MIL), MARVELL TECHNOLOGY, INC. (MTI), MARVELL   *
-+ * SEMICONDUCTOR, INC. (MSI), MARVELL ASIA PTE LTD. (MAPL), MARVELL JAPAN K.K. *
-+ * (MJKK), MARVELL ISRAEL LTD. (MSIL).                                         *
 + *******************************************************************************/
 +
 +////////////////////////////////////////////////////////////////////////////////
@@ -42108,15 +42082,21 @@ index 000000000..bf9be0c28
 +}
 diff --git a/platform/ext/target/synaptics/srw1500/appcrypto/mbedtls_alt/include/aes_alt.h b/platform/ext/target/synaptics/srw1500/appcrypto/mbedtls_alt/include/aes_alt.h
 new file mode 100644
-index 000000000..388ebff0f
+index 000000000..d93ef0ea5
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/appcrypto/mbedtls_alt/include/aes_alt.h
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,33 @@
 +/*
-+ * Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
 + *
-+ * SPDX-License-Identifier: BSD-3-Clause
++ * (C) Copyright 2026 Synaptics Incorporated. All rights reserved.
++ *
++ * This program is the proprietary software of Synaptics and/or its licensors,
++ * and may only be used, duplicated, modified or distributed under the authorized
++ * license from Synaptics.
++ * ANY USE OF THE SOFTWARE OTHER THAN AS AUTHORIZED UNDER THIS LICENSE OR
++ * COPYRIGHT LAW IS PROHIBITED.
 + */
++
 +
 +/* AES context required by Mbed TLS when MBEDTLS_AES_ALT is defined. */
 +
@@ -42141,15 +42121,21 @@ index 000000000..388ebff0f
 +#endif /* MBEDTLS_AES_ALT_H */
 diff --git a/platform/ext/target/synaptics/srw1500/appcrypto/mbedtls_alt/include/appcrypto_trace.h b/platform/ext/target/synaptics/srw1500/appcrypto/mbedtls_alt/include/appcrypto_trace.h
 new file mode 100644
-index 000000000..25bb531c6
+index 000000000..886295507
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/appcrypto/mbedtls_alt/include/appcrypto_trace.h
-@@ -0,0 +1,25 @@
+@@ -0,0 +1,31 @@
 +/*
-+ * Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
 + *
-+ * SPDX-License-Identifier: BSD-3-Clause
++ * (C) Copyright 2026 Synaptics Incorporated. All rights reserved.
++ *
++ * This program is the proprietary software of Synaptics and/or its licensors,
++ * and may only be used, duplicated, modified or distributed under the authorized
++ * license from Synaptics.
++ * ANY USE OF THE SOFTWARE OTHER THAN AS AUTHORIZED UNDER THIS LICENSE OR
++ * COPYRIGHT LAW IS PROHIBITED.
 + */
++
 +
 +#ifndef SRW1500_APPCRYPTO_TRACE_H
 +#define SRW1500_APPCRYPTO_TRACE_H
@@ -42172,15 +42158,21 @@ index 000000000..25bb531c6
 +#endif /* SRW1500_APPCRYPTO_TRACE_H */
 diff --git a/platform/ext/target/synaptics/srw1500/appcrypto/mbedtls_alt/include/mbedtls_appcrypto_user_config.h b/platform/ext/target/synaptics/srw1500/appcrypto/mbedtls_alt/include/mbedtls_appcrypto_user_config.h
 new file mode 100644
-index 000000000..fe085834f
+index 000000000..f4d2e42dd
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/appcrypto/mbedtls_alt/include/mbedtls_appcrypto_user_config.h
-@@ -0,0 +1,37 @@
+@@ -0,0 +1,43 @@
 +/*
-+ * Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
 + *
-+ * SPDX-License-Identifier: BSD-3-Clause
++ * (C) Copyright 2026 Synaptics Incorporated. All rights reserved.
++ *
++ * This program is the proprietary software of Synaptics and/or its licensors,
++ * and may only be used, duplicated, modified or distributed under the authorized
++ * license from Synaptics.
++ * ANY USE OF THE SOFTWARE OTHER THAN AS AUTHORIZED UNDER THIS LICENSE OR
++ * COPYRIGHT LAW IS PROHIBITED.
 + */
++
 +
 +/*
 + * Mbed TLS user config (MBEDTLS_USER_CONFIG_FILE) for the TF-M crypto
@@ -42215,15 +42207,21 @@ index 000000000..fe085834f
 +#endif /* MBEDTLS_APPCRYPTO_USER_CONFIG_H */
 diff --git a/platform/ext/target/synaptics/srw1500/appcrypto/mbedtls_alt/include/sha256_alt.h b/platform/ext/target/synaptics/srw1500/appcrypto/mbedtls_alt/include/sha256_alt.h
 new file mode 100644
-index 000000000..bf619660a
+index 000000000..a1763bd34
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/appcrypto/mbedtls_alt/include/sha256_alt.h
-@@ -0,0 +1,32 @@
+@@ -0,0 +1,38 @@
 +/*
-+ * Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
 + *
-+ * SPDX-License-Identifier: BSD-3-Clause
++ * (C) Copyright 2026 Synaptics Incorporated. All rights reserved.
++ *
++ * This program is the proprietary software of Synaptics and/or its licensors,
++ * and may only be used, duplicated, modified or distributed under the authorized
++ * license from Synaptics.
++ * ANY USE OF THE SOFTWARE OTHER THAN AS AUTHORIZED UNDER THIS LICENSE OR
++ * COPYRIGHT LAW IS PROHIBITED.
 + */
++
 +
 +/* SHA-256/224 context required by Mbed TLS when MBEDTLS_SHA256_ALT is defined. */
 +
@@ -42253,15 +42251,21 @@ index 000000000..bf619660a
 +#endif /* MBEDTLS_SHA256_ALT_H */
 diff --git a/platform/ext/target/synaptics/srw1500/appcrypto/mbedtls_alt/src/aes_alt.c b/platform/ext/target/synaptics/srw1500/appcrypto/mbedtls_alt/src/aes_alt.c
 new file mode 100644
-index 000000000..99ece4bb0
+index 000000000..1564b1c96
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/appcrypto/mbedtls_alt/src/aes_alt.c
-@@ -0,0 +1,343 @@
+@@ -0,0 +1,349 @@
 +/*
-+ * Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
 + *
-+ * SPDX-License-Identifier: BSD-3-Clause
++ * (C) Copyright 2026 Synaptics Incorporated. All rights reserved.
++ *
++ * This program is the proprietary software of Synaptics and/or its licensors,
++ * and may only be used, duplicated, modified or distributed under the authorized
++ * license from Synaptics.
++ * ANY USE OF THE SOFTWARE OTHER THAN AS AUTHORIZED UNDER THIS LICENSE OR
++ * COPYRIGHT LAW IS PROHIBITED.
 + */
++
 +
 +/*
 + * Mbed TLS AES ALT backed by the SRW1500 AppCrypto (BCM) engine.
@@ -42602,15 +42606,21 @@ index 000000000..99ece4bb0
 +#endif /* MBEDTLS_AES_C && MBEDTLS_AES_ALT */
 diff --git a/platform/ext/target/synaptics/srw1500/appcrypto/mbedtls_alt/src/ecdsa_verify_alt.c b/platform/ext/target/synaptics/srw1500/appcrypto/mbedtls_alt/src/ecdsa_verify_alt.c
 new file mode 100644
-index 000000000..12367645c
+index 000000000..f2d4a9ae6
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/appcrypto/mbedtls_alt/src/ecdsa_verify_alt.c
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,70 @@
 +/*
-+ * Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
 + *
-+ * SPDX-License-Identifier: BSD-3-Clause
++ * (C) Copyright 2026 Synaptics Incorporated. All rights reserved.
++ *
++ * This program is the proprietary software of Synaptics and/or its licensors,
++ * and may only be used, duplicated, modified or distributed under the authorized
++ * license from Synaptics.
++ * ANY USE OF THE SOFTWARE OTHER THAN AS AUTHORIZED UNDER THIS LICENSE OR
++ * COPYRIGHT LAW IS PROHIBITED.
 + */
++
 +
 +/*
 + * Mbed TLS ECDSA ALT backed by the SRW1500 AppCrypto (BCM) engine.
@@ -42673,15 +42683,21 @@ index 000000000..12367645c
 \ No newline at end of file
 diff --git a/platform/ext/target/synaptics/srw1500/appcrypto/mbedtls_alt/src/entropy_hardware_poll.c b/platform/ext/target/synaptics/srw1500/appcrypto/mbedtls_alt/src/entropy_hardware_poll.c
 new file mode 100644
-index 000000000..94e548383
+index 000000000..dc2c6485e
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/appcrypto/mbedtls_alt/src/entropy_hardware_poll.c
-@@ -0,0 +1,65 @@
+@@ -0,0 +1,71 @@
 +/*
-+ * Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
 + *
-+ * SPDX-License-Identifier: BSD-3-Clause
++ * (C) Copyright 2026 Synaptics Incorporated. All rights reserved.
++ *
++ * This program is the proprietary software of Synaptics and/or its licensors,
++ * and may only be used, duplicated, modified or distributed under the authorized
++ * license from Synaptics.
++ * ANY USE OF THE SOFTWARE OTHER THAN AS AUTHORIZED UNDER THIS LICENSE OR
++ * COPYRIGHT LAW IS PROHIBITED.
 + */
++
 +
 +/*
 + * Mbed TLS hardware entropy hook (MBEDTLS_ENTROPY_HARDWARE_ALT) backed by the
@@ -42744,15 +42760,21 @@ index 000000000..94e548383
 +#endif /* MBEDTLS_ENTROPY_C && MBEDTLS_ENTROPY_HARDWARE_ALT */
 diff --git a/platform/ext/target/synaptics/srw1500/appcrypto/mbedtls_alt/src/sha256_alt.c b/platform/ext/target/synaptics/srw1500/appcrypto/mbedtls_alt/src/sha256_alt.c
 new file mode 100644
-index 000000000..54556ecc5
+index 000000000..3abb078a3
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/appcrypto/mbedtls_alt/src/sha256_alt.c
-@@ -0,0 +1,182 @@
+@@ -0,0 +1,188 @@
 +/*
-+ * Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
 + *
-+ * SPDX-License-Identifier: BSD-3-Clause
++ * (C) Copyright 2026 Synaptics Incorporated. All rights reserved.
++ *
++ * This program is the proprietary software of Synaptics and/or its licensors,
++ * and may only be used, duplicated, modified or distributed under the authorized
++ * license from Synaptics.
++ * ANY USE OF THE SOFTWARE OTHER THAN AS AUTHORIZED UNDER THIS LICENSE OR
++ * COPYRIGHT LAW IS PROHIBITED.
 + */
++
 +
 +/*
 + * Mbed TLS SHA-256/224 ALT backed by the SRW1500 AppCrypto (BCM) hash engine.
@@ -42932,15 +42954,21 @@ index 000000000..54556ecc5
 +#endif /* MBEDTLS_SHA256_C/SHA224_C && MBEDTLS_SHA256_ALT */
 diff --git a/platform/ext/target/synaptics/srw1500/appcrypto/rom_crypto.c b/platform/ext/target/synaptics/srw1500/appcrypto/rom_crypto.c
 new file mode 100644
-index 000000000..aa26eff07
+index 000000000..91f59821b
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/appcrypto/rom_crypto.c
-@@ -0,0 +1,164 @@
+@@ -0,0 +1,170 @@
 +/*
-+ * Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
 + *
-+ * SPDX-License-Identifier: BSD-3-Clause
++ * (C) Copyright 2026 Synaptics Incorporated. All rights reserved.
++ *
++ * This program is the proprietary software of Synaptics and/or its licensors,
++ * and may only be used, duplicated, modified or distributed under the authorized
++ * license from Synaptics.
++ * ANY USE OF THE SOFTWARE OTHER THAN AS AUTHORIZED UNDER THIS LICENSE OR
++ * COPYRIGHT LAW IS PROHIBITED.
 + */
++
 +
 +/* rom_crypto_* on top of the proprietary bcm/ library. The only file that includes bcm headers. */
 +
@@ -43103,15 +43131,21 @@ index 000000000..aa26eff07
 \ No newline at end of file
 diff --git a/platform/ext/target/synaptics/srw1500/appcrypto/rom_crypto.h b/platform/ext/target/synaptics/srw1500/appcrypto/rom_crypto.h
 new file mode 100644
-index 000000000..4f7e81d0e
+index 000000000..e18e73252
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/appcrypto/rom_crypto.h
-@@ -0,0 +1,118 @@
+@@ -0,0 +1,124 @@
 +/*
-+ * Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
 + *
-+ * SPDX-License-Identifier: BSD-3-Clause
++ * (C) Copyright 2026 Synaptics Incorporated. All rights reserved.
++ *
++ * This program is the proprietary software of Synaptics and/or its licensors,
++ * and may only be used, duplicated, modified or distributed under the authorized
++ * license from Synaptics.
++ * ANY USE OF THE SOFTWARE OTHER THAN AS AUTHORIZED UNDER THIS LICENSE OR
++ * COPYRIGHT LAW IS PROHIBITED.
 + */
++
 +
 +/*
 + * rom_crypto: the only interface to the AppCrypto (BCM) library. Callers must
@@ -43228,14 +43262,12 @@ index 000000000..4f7e81d0e
 \ No newline at end of file
 diff --git a/platform/ext/target/synaptics/srw1500/cmsis_drivers/mpc/CMakeLists.txt b/platform/ext/target/synaptics/srw1500/cmsis_drivers/mpc/CMakeLists.txt
 new file mode 100755
-index 000000000..8f5df29a2
+index 000000000..4ead14db2
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/cmsis_drivers/mpc/CMakeLists.txt
-@@ -0,0 +1,15 @@
+@@ -0,0 +1,13 @@
 +#-------------------------------------------------------------------------------
 +# Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
-+#
-+# SPDX-License-Identifier: BSD-3-Clause
 +#-------------------------------------------------------------------------------
 +if(CONFIG_MODULE_MPC_ENABLED)
 +    target_sources(${TARGET} PRIVATE
@@ -43675,14 +43707,12 @@ index 000000000..e0fce73de
 +#endif  /* __DRIVER_MPC_SIE_H__ */
 diff --git a/platform/ext/target/synaptics/srw1500/cmsis_drivers/ppc/CMakeLists.txt b/platform/ext/target/synaptics/srw1500/cmsis_drivers/ppc/CMakeLists.txt
 new file mode 100755
-index 000000000..a1042834a
+index 000000000..d87831a55
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/cmsis_drivers/ppc/CMakeLists.txt
-@@ -0,0 +1,15 @@
+@@ -0,0 +1,13 @@
 +#-------------------------------------------------------------------------------
 +# Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
-+#
-+# SPDX-License-Identifier: BSD-3-Clause
 +#-------------------------------------------------------------------------------
 +if(CONFIG_MODULE_PPC_ENABLED)
 +    target_sources(${TARGET} PRIVATE
@@ -44019,14 +44049,12 @@ index 000000000..7e1b7fe9a
 +#endif  /* __DRIVER_PPC_COMMON_H */
 diff --git a/platform/ext/target/synaptics/srw1500/cmsis_drivers/tgu/CMakeLists.txt b/platform/ext/target/synaptics/srw1500/cmsis_drivers/tgu/CMakeLists.txt
 new file mode 100755
-index 000000000..1d3d73f0f
+index 000000000..b3d18e8b3
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/cmsis_drivers/tgu/CMakeLists.txt
-@@ -0,0 +1,15 @@
+@@ -0,0 +1,13 @@
 +#-------------------------------------------------------------------------------
 +# Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
-+#
-+# SPDX-License-Identifier: BSD-3-Clause
 +#-------------------------------------------------------------------------------
 +if(CONFIG_MODULE_TGU_ENABLED)
 +    target_sources(${TARGET} PRIVATE
@@ -44255,14 +44283,12 @@ index 000000000..14101c341
 +#endif  /* __DRIVER_TGU_COMMON_H */
 diff --git a/platform/ext/target/synaptics/srw1500/cmsis_drivers/uart/CMakeLists.txt b/platform/ext/target/synaptics/srw1500/cmsis_drivers/uart/CMakeLists.txt
 new file mode 100755
-index 000000000..98bdb9437
+index 000000000..c826fcfcc
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/cmsis_drivers/uart/CMakeLists.txt
-@@ -0,0 +1,18 @@
+@@ -0,0 +1,16 @@
 +#-------------------------------------------------------------------------------
 +# Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
-+#
-+# SPDX-License-Identifier: BSD-3-Clause
 +#-------------------------------------------------------------------------------
 +#SRSDK Drivers - uart - CMakeLists.txt
 +
@@ -45699,14 +45725,12 @@ index 000000000..8660a4586
 +#endif // CONFIG_MODULE_UART_ENABLED
 diff --git a/platform/ext/target/synaptics/srw1500/cmsis_drivers/xspi_flash/CMakeLists.txt b/platform/ext/target/synaptics/srw1500/cmsis_drivers/xspi_flash/CMakeLists.txt
 new file mode 100755
-index 000000000..d9269680f
+index 000000000..68dc2b36b
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/cmsis_drivers/xspi_flash/CMakeLists.txt
-@@ -0,0 +1,26 @@
+@@ -0,0 +1,24 @@
 +#-------------------------------------------------------------------------------
 +# Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
-+#
-+# SPDX-License-Identifier: BSD-3-Clause
 +#-------------------------------------------------------------------------------
 +#MCU SDK Drivers - xspi_flash - CMakeLists.txt
 +
@@ -46469,15 +46493,12 @@ index 000000000..a4c5366eb
 +#endif  /* __SRW1500_DEVICE_CFG_H__ */
 diff --git a/platform/ext/target/synaptics/srw1500/generate_platform_linker_inputs.cmake b/platform/ext/target/synaptics/srw1500/generate_platform_linker_inputs.cmake
 new file mode 100644
-index 000000000..ee8c21f94
+index 000000000..a8c0dcdc9
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/generate_platform_linker_inputs.cmake
-@@ -0,0 +1,114 @@
+@@ -0,0 +1,111 @@
 +#-------------------------------------------------------------------------------
 +# Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
-+#
-+# SPDX-License-Identifier: BSD-3-Clause
-+#
 +#-------------------------------------------------------------------------------
 +
 +# Included from config.cmake.
@@ -46590,15 +46611,12 @@ index 000000000..ee8c21f94
 \ No newline at end of file
 diff --git a/platform/ext/target/synaptics/srw1500/generated_file_list.yaml.in b/platform/ext/target/synaptics/srw1500/generated_file_list.yaml.in
 new file mode 100644
-index 000000000..cce87ea39
+index 000000000..36ffccff2
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/generated_file_list.yaml.in
-@@ -0,0 +1,24 @@
+@@ -0,0 +1,21 @@
 +#-------------------------------------------------------------------------------
 +# Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
-+#
-+# SPDX-License-Identifier: BSD-3-Clause
-+#
 +#-------------------------------------------------------------------------------
 +
 +# Filled in by generate_platform_linker_inputs.cmake (@GENERATED_LD_TEMPLATE@).
@@ -46845,14 +46863,12 @@ index 000000000..03f6e2f8f
 +#endif /* _HAL_COMMON_H_ */
 diff --git a/platform/ext/target/synaptics/srw1500/native_drivers/cache/CMakeLists.txt b/platform/ext/target/synaptics/srw1500/native_drivers/cache/CMakeLists.txt
 new file mode 100755
-index 000000000..3cee04a7a
+index 000000000..b144398b2
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/native_drivers/cache/CMakeLists.txt
-@@ -0,0 +1,15 @@
+@@ -0,0 +1,13 @@
 +#-------------------------------------------------------------------------------
 +# Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
-+#
-+# SPDX-License-Identifier: BSD-3-Clause
 +#-------------------------------------------------------------------------------
 +#MCUSDK Drivers - cache - CMakeLists.txt
 +
@@ -47385,14 +47401,12 @@ index 000000000..140f943e0
 +        This config enables the Dcache module
 diff --git a/platform/ext/target/synaptics/srw1500/native_drivers/gpio/CMakeLists.txt b/platform/ext/target/synaptics/srw1500/native_drivers/gpio/CMakeLists.txt
 new file mode 100755
-index 000000000..049a33760
+index 000000000..5046c842a
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/native_drivers/gpio/CMakeLists.txt
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,14 @@
 +#-------------------------------------------------------------------------------
 +# Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
-+#
-+# SPDX-License-Identifier: BSD-3-Clause
 +#-------------------------------------------------------------------------------
 +#SRSDK Drivers - gpio - CMakeLists.txt
 +
@@ -51218,14 +51232,12 @@ index 000000000..d9db93e3d
 +        This config enables the GPIO driver
 diff --git a/platform/ext/target/synaptics/srw1500/native_drivers/irq/CMakeLists.txt b/platform/ext/target/synaptics/srw1500/native_drivers/irq/CMakeLists.txt
 new file mode 100755
-index 000000000..ed70f67fe
+index 000000000..0bfbdfbbb
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/native_drivers/irq/CMakeLists.txt
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,11 @@
 +#-------------------------------------------------------------------------------
 +# Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
-+#
-+# SPDX-License-Identifier: BSD-3-Clause
 +#-------------------------------------------------------------------------------
 +#SRSDK Drivers - irq - CMakeLists.txt
 +    target_sources(${TARGET} PRIVATE
@@ -51703,14 +51715,12 @@ index 000000000..0786d0bac
 +#endif     // _IRQ_H_
 diff --git a/platform/ext/target/synaptics/srw1500/native_drivers/mpc/CMakeLists.txt b/platform/ext/target/synaptics/srw1500/native_drivers/mpc/CMakeLists.txt
 new file mode 100755
-index 000000000..8f5df29a2
+index 000000000..4ead14db2
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/native_drivers/mpc/CMakeLists.txt
-@@ -0,0 +1,15 @@
+@@ -0,0 +1,13 @@
 +#-------------------------------------------------------------------------------
 +# Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
-+#
-+# SPDX-License-Identifier: BSD-3-Clause
 +#-------------------------------------------------------------------------------
 +if(CONFIG_MODULE_MPC_ENABLED)
 +    target_sources(${TARGET} PRIVATE
@@ -52923,14 +52933,12 @@ index 000000000..8d40ea652
 +#endif /* __MPC_SIE_REG_MAP_H__ */
 diff --git a/platform/ext/target/synaptics/srw1500/native_drivers/pinmux/CMakeLists.txt b/platform/ext/target/synaptics/srw1500/native_drivers/pinmux/CMakeLists.txt
 new file mode 100755
-index 000000000..a87745ce9
+index 000000000..c21207644
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/native_drivers/pinmux/CMakeLists.txt
-@@ -0,0 +1,15 @@
+@@ -0,0 +1,13 @@
 +#-------------------------------------------------------------------------------
 +# Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
-+#
-+# SPDX-License-Identifier: BSD-3-Clause
 +#-------------------------------------------------------------------------------
 +# MCU SDK Drivers - pinmux - CMakeLists.txt
 +if(CONFIG_MODULE_PINMUX_ENABLED)
@@ -54007,14 +54015,12 @@ index 000000000..bd035fa5c
 +#endif  /* PINMUX_H */
 diff --git a/platform/ext/target/synaptics/srw1500/native_drivers/ppc/CMakeLists.txt b/platform/ext/target/synaptics/srw1500/native_drivers/ppc/CMakeLists.txt
 new file mode 100755
-index 000000000..a1042834a
+index 000000000..d87831a55
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/native_drivers/ppc/CMakeLists.txt
-@@ -0,0 +1,15 @@
+@@ -0,0 +1,13 @@
 +#-------------------------------------------------------------------------------
 +# Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
-+#
-+# SPDX-License-Identifier: BSD-3-Clause
 +#-------------------------------------------------------------------------------
 +if(CONFIG_MODULE_PPC_ENABLED)
 +    target_sources(${TARGET} PRIVATE
@@ -54974,14 +54980,12 @@ index 000000000..17d57205d
 +#endif /* __PPC_DRV_H__ */
 diff --git a/platform/ext/target/synaptics/srw1500/native_drivers/tgu/CMakeLists.txt b/platform/ext/target/synaptics/srw1500/native_drivers/tgu/CMakeLists.txt
 new file mode 100755
-index 000000000..1d3d73f0f
+index 000000000..b3d18e8b3
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/native_drivers/tgu/CMakeLists.txt
-@@ -0,0 +1,15 @@
+@@ -0,0 +1,13 @@
 +#-------------------------------------------------------------------------------
 +# Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
-+#
-+# SPDX-License-Identifier: BSD-3-Clause
 +#-------------------------------------------------------------------------------
 +if(CONFIG_MODULE_TGU_ENABLED)
 +    target_sources(${TARGET} PRIVATE
@@ -55648,14 +55652,12 @@ index 000000000..b940b2109
 +#endif /* __TGU_ARMV8_M_DRV_H__ */
 diff --git a/platform/ext/target/synaptics/srw1500/native_drivers/uart/CMakeLists.txt b/platform/ext/target/synaptics/srw1500/native_drivers/uart/CMakeLists.txt
 new file mode 100755
-index 000000000..147ec45c3
+index 000000000..1e258763f
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/native_drivers/uart/CMakeLists.txt
-@@ -0,0 +1,19 @@
+@@ -0,0 +1,17 @@
 +#-------------------------------------------------------------------------------
 +# Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
-+#
-+# SPDX-License-Identifier: BSD-3-Clause
 +#-------------------------------------------------------------------------------
 +#SRSDK Drivers - uart - CMakeLists.txt
 +
@@ -63927,14 +63929,12 @@ index 000000000..24106da78
 +#endif /* _UART_REGISTERS_H_ */
 diff --git a/platform/ext/target/synaptics/srw1500/native_drivers/xspi_flash/CMakeLists.txt b/platform/ext/target/synaptics/srw1500/native_drivers/xspi_flash/CMakeLists.txt
 new file mode 100755
-index 000000000..485303d1f
+index 000000000..80cfd83f2
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/native_drivers/xspi_flash/CMakeLists.txt
-@@ -0,0 +1,28 @@
+@@ -0,0 +1,26 @@
 +#-------------------------------------------------------------------------------
 +# Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
-+#
-+# SPDX-License-Identifier: BSD-3-Clause
 +#-------------------------------------------------------------------------------
 +#MCU SDK Drivers - xspi_flash - CMakeLists.txt
 +
@@ -75637,14 +75637,19 @@ index 000000000..12df44346
 +#endif /* __TARGET_CFG_H__ */
 diff --git a/platform/ext/target/synaptics/srw1500/tfm_css_window_map.c b/platform/ext/target/synaptics/srw1500/tfm_css_window_map.c
 new file mode 100644
-index 000000000..9c56b4a1b
+index 000000000..317013161
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/tfm_css_window_map.c
-@@ -0,0 +1,234 @@
+@@ -0,0 +1,239 @@
 +/*
-+ * Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
 + *
-+ * SPDX-License-Identifier: BSD-3-Clause
++ * (C) Copyright 2026 Synaptics Incorporated. All rights reserved.
++ *
++ * This program is the proprietary software of Synaptics and/or its licensors,
++ * and may only be used, duplicated, modified or distributed under the authorized
++ * license from Synaptics.
++ * ANY USE OF THE SOFTWARE OTHER THAN AS AUTHORIZED UNDER THIS LICENSE OR
++ * COPYRIGHT LAW IS PROHIBITED.
 + */
 +
 +/**
@@ -75878,14 +75883,19 @@ index 000000000..9c56b4a1b
 \ No newline at end of file
 diff --git a/platform/ext/target/synaptics/srw1500/tfm_css_window_map.h b/platform/ext/target/synaptics/srw1500/tfm_css_window_map.h
 new file mode 100644
-index 000000000..a94c69151
+index 000000000..362cc46e9
 --- /dev/null
 +++ b/platform/ext/target/synaptics/srw1500/tfm_css_window_map.h
-@@ -0,0 +1,87 @@
+@@ -0,0 +1,92 @@
 +/*
-+ * Copyright (c) 2026, Synaptics Incorporated. All rights reserved.
 + *
-+ * SPDX-License-Identifier: BSD-3-Clause
++ * (C) Copyright 2026 Synaptics Incorporated. All rights reserved.
++ *
++ * This program is the proprietary software of Synaptics and/or its licensors,
++ * and may only be used, duplicated, modified or distributed under the authorized
++ * license from Synaptics.
++ * ANY USE OF THE SOFTWARE OTHER THAN AS AUTHORIZED UNDER THIS LICENSE OR
++ * COPYRIGHT LAW IS PROHIBITED.
 + */
 +
 +/**

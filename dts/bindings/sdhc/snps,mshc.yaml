@@ -40,3 +40,15 @@ properties:
       If the level shifter is controlled by a GPIO line, this shall
       be modeled as a "regulator-fixed" with a GPIO line for
       switching the level shifter on/off.
+
+  syna,emmc-phy-offset:
+    type: int
+    description: Offset of the integrated Klamath 1.8 V eMMC PHY registers
+
+  syna,sdio-phy-offset:
+    type: int
+    description: Offset of the integrated Klamath SDIO PHY using legacy 3.3 V signaling
+
+  reset-gpios:
+    type: phandle-array
+    description: Optional card reset GPIO

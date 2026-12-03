@@ -1,27 +1,36 @@
-#ifndef MHD_PREBUILT
-#define MHD_PREBUILT 1
-#endif
 /*
  * Copyright (c) 2026 Synaptics Incorporated
  *
  * SPDX-License-Identifier: Apache-2.0
  */
 
-#ifndef MHD_WIFI_API_H
-#define MHD_WIFI_API_H
+#ifndef __MHD_WIFI_API_H_INCLUDED__
+#define __MHD_WIFI_API_H_INCLUDED__
 
 #include <stddef.h>
-#ifdef MHD_PREBUILT
-#include "mhd_pvt_struct.h" /* Private MHD header for internal use only; not for customer-facing code */
-#else
+/* Public dependencies for external modules using this single include. */
 #include "mhd_types.h"
-#include "mhd_events.h"
+#include "mhd_error.h"
 #include "mhd_constants.h"
 #include "mhd_structures.h"
-#include "mhd_wlioctl.h"
-#include "mhd_tdls.h"
-typedef struct wl_event_rx_frame_data wl_event_rx_frame_data_t;
-#endif /* MHD_PREBUILT */
+#include "mhd_wlioctl_ext.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Event data for events that include frames received over the air */
+/* WLC_E_PROBRESP_MSG
+ * WLC_E_P2P_PROBREQ_MSG
+ * WLC_E_ACTION_FRAME_RX
+ */
+typedef BWL_PRE_PACKED_STRUCT struct wl_event_rx_frame_data {
+	mhd_uint16_t version;
+	mhd_uint16_t channel;         /* Matches wl_chanspec_t format from bcmwifi_channels.h */
+	mhd_int32_t rssi;
+	mhd_uint32_t mactime;
+	mhd_uint32_t rate;
+} BWL_POST_PACKED_STRUCT wl_event_rx_frame_data_t;
 
 /* WAR: for con-mgr to work without dependancy changes */
 /* TODO: cleanup after hardcoded interface index removal */
@@ -223,7 +232,7 @@ typedef struct {
 	mhd_uint8_t mfp;                      /* < 0=disabled, 1=capable, 2=required. */
 	mhd_uint8_t channel;                  /* < Primary channel;  0 = firmware default / STA channel if concurrency. */
 	mhd_uint8_t channel_2;                /* < Secondary center channel for 80+80 MHz operation. */
-	chanspec_band_t band;                     /* < 2=2.4GHz, 5=5GHz, 6=6GHz;  0 derive from channel. */
+	chanspec_band_t band;                     /* < Explicit chanspec_band_t band; use MHD_CHANSPEC_BAND_6G for 6 GHz. */
 	chanspec_bw_t bw;                       /* < Channel width code: 20/40/80;  0=default (20). */
 	mhd_uint8_t hidden;                   /* < 1 = suppress SSID broadcast. */
 	mhd_ifidx_t interface;        /* < AP interface identifier. */
@@ -907,6 +916,18 @@ mhd_result_t mhd_wifi_api_send_auth(const mhd_wifi_mlme_tx_params_t *params);
 mhd_result_t mhd_wifi_api_assoc_mgr_cmd(mhd_uint16_t cmd, mhd_uint16_t params);
 
 /*
+ * Decode the supplied chanspec without querying firmware. Bandwidth retains
+ * the encoded chanspec value, including widths without HT channel-type data.
+ * center_freq1/2 describe channel centers; use primary_chan and band with
+ * mhd_channel_to_frequency() for the primary-channel frequency in MHz.
+ * Returns MHD_BADARG for a NULL output pointer, otherwise MHD_SUCCESS.
+ */
+mhd_result_t mhd_chspec_to_chandef(wl_chanspec_t chanspec, mhd_chandef_t *chandef);
+
+/* Convert a channel and its band to MHz; returns zero if unsupported. */
+mhd_int32_t mhd_channel_to_frequency(mhd_int32_t chan, chanspec_band_t band);
+
+/*
  * @brief Get current channel for an interface (STA mode).
  */
 mhd_result_t mhd_wifi_api_get_channel(mhd_ifidx_t interface, mhd_uint32_t* channel);
@@ -1368,54 +1389,34 @@ typedef struct mhd_pkt_filter_base_name {
 	mhd_uint16_t    val;
 } mhd_pkt_filter_base_name_t;
 
-#ifdef MHD_WIFI_PACKET_FILTER
+/*
+ * Packet-filter types and APIs are available in every build. Calls return
+ * MHD_UNSUPPORTED when filtering is disabled; statistics calls also return
+ * MHD_UNSUPPORTED when statistics support is disabled.
+ */
+/* Preserve the public struct tag and typedef name. */
+#define mhd_wl_pkt_filter_pattern wl_pkt_filter_pattern
+typedef wl_pkt_filter_pattern_t mhd_wl_pkt_filter_pattern_t;
 
-typedef struct mhd_wl_pkt_filter_pattern {
-	mhd_uint32_t offset;
-	mhd_uint32_t size_bytes;
-	mhd_uint8_t mask_and_pattern[];
-} mhd_wl_pkt_filter_pattern_t;
+/* Preserve the public struct tag and typedef name. */
+#define mhd_wl_pkt_filter_pattern_listel wl_pkt_filter_pattern_listel
+typedef wl_pkt_filter_pattern_listel_t mhd_wl_pkt_filter_pattern_listel_t;
 
-typedef struct mhd_wl_pkt_filter_pattern_listel {
-	mhd_uint16_t rel_offs;
-	mhd_uint16_t base_offs;
-	mhd_uint16_t size_bytes;
-	mhd_uint16_t match_flags;
-	mhd_uint8_t mask_and_data[];
-} mhd_wl_pkt_filter_pattern_listel_t;
+/* Preserve the public struct tag and typedef name. */
+#define mhd_wl_pkt_filter_pattern_list wl_pkt_filter_pattern_list
+typedef wl_pkt_filter_pattern_list_t mhd_wl_pkt_filter_pattern_list_t;
 
-typedef struct mhd_wl_pkt_filter_pattern_list {
-	mhd_uint8_t list_cnt;
-	mhd_uint8_t PAD1[1];
-	mhd_uint16_t totsize;
-	mhd_uint8_t patterns[];
-} mhd_wl_pkt_filter_pattern_list_t;
+/* Preserve the public struct tag and typedef name. */
+#define mhd_wl_apf_program wl_apf_program
+typedef wl_apf_program_t mhd_wl_apf_program_t;
 
-typedef struct mhd_wl_apf_program {
-	mhd_uint16_t version;
-	mhd_uint16_t instr_len;
-	mhd_uint32_t inst_ts;
-	mhd_uint8_t instrs[];
-} mhd_wl_apf_program_t;
+/* Preserve the public struct tag and typedef name. */
+#define mhd_wl_pkt_filter_pattern_timeout wl_pkt_filter_pattern_timeout
+typedef wl_pkt_filter_pattern_timeout_t mhd_wl_pkt_filter_pattern_timeout_t;
 
-typedef struct mhd_wl_pkt_filter_pattern_timeout {
-	mhd_uint32_t offset;
-	mhd_uint32_t size_bytes;
-	mhd_uint32_t timeout;
-	mhd_uint8_t mask_and_pattern[];
-} mhd_wl_pkt_filter_pattern_timeout_t;
-
-typedef struct mhd_wl_pkt_filter {
-	mhd_uint32_t id;
-	mhd_uint32_t type;
-	mhd_uint32_t negate_match;
-	union {
-		mhd_wl_pkt_filter_pattern_t pattern;
-		mhd_wl_pkt_filter_pattern_list_t patlist;
-		mhd_wl_apf_program_t apf_program;
-		mhd_wl_pkt_filter_pattern_timeout_t pattern_timeout;
-	} u;
-} mhd_wl_pkt_filter_t;
+/* Preserve the public struct tag and typedef name. */
+#define mhd_wl_pkt_filter wl_pkt_filter
+typedef wl_pkt_filter_t mhd_wl_pkt_filter_t;
 
 #define MHD_WL_PKT_FILTER_FIXED_LEN offsetof(mhd_wl_pkt_filter_t, u)
 #define MHD_WL_PKT_FILTER_PATTERN_FIXED_LEN \
@@ -1496,7 +1497,6 @@ mhd_result_t mhd_set_wifi_pkt_filter_mode(mhd_ifidx_t ifidx, mhd_uint32_t mode);
  */
 mhd_result_t mhd_wifi_pkt_filter_delete(mhd_ifidx_t ifidx, mhd_uint32_t id);
 
-#ifdef MHD_WIFI_PACKET_FILTER_STATS
 /*
  * @brief Retrieve packet filter statistic counter values
  *
@@ -1518,8 +1518,6 @@ mhd_result_t mhd_wifi_pkt_filter_stats(mhd_ifidx_t ifidx, mhd_uint32_t id);
  * - Invalid arguments or underlying ioctl/iovar error
  */
 mhd_result_t mhd_wifi_pkt_filter_clear_stats(mhd_ifidx_t ifidx, mhd_uint32_t id);
-#endif /* MHD_WIFI_PACKET_FILTER_STATS */
-#endif /* MHD_WIFI_PACKET_FILTER */
 
 
 /*
@@ -1566,15 +1564,12 @@ mhd_bool_t mhd_wifi_pm_get_timeout(const char *name, mhd_uint32_t *ms);
  */
 void mhd_wifi_pm_print_timeouts(void);
 
-#ifdef MHD_BUS_AWAKE
-
-/*
- * @brief Force WLAN bus power state.
- * @param awake  1 to keep bus awake, 0 to allow sleep.
- * @return 0 on success, negative on error.
+/**
+ * Hold the WLAN bus awake (1), or release the hold to allow sleep (0).
+ * @return MHD_SUCCESS, MHD_BADARG for other values, an MHD operation error,
+ * or MHD_UNSUPPORTED when explicit bus control is disabled.
  */
-mhd_int32_t mhd_wifi_bus_keep_awake(mhd_int32_t awake);
-#endif /* MHD_BUS_AWAKE */
+mhd_result_t mhd_wifi_api_bus_keep_awake(mhd_int32_t awake);
 
 /**
  * @brief Display MHD driver, firmware, and chip version information.
@@ -1699,4 +1694,36 @@ mhd_result_t mhd_wifi_api_set_country(mhd_interface_t interface, mhd_country_cod
  */
 mhd_result_t mhd_wifi_api_get_country(mhd_interface_t interface, mhd_country_code_t *country);
 
-#endif /* MHD_WIFI_API_H */
+/**
+ * Get a host-side throughput-statistics snapshot without resetting counters.
+ * @param[out] stats Caller-owned aggregate counters and timestamps.
+ * @return MHD_SUCCESS, MHD_BADARG for NULL, or MHD_UNSUPPORTED when disabled.
+ * The output is modified only on success. Format or print it in the caller.
+ */
+mhd_result_t mhd_wifi_api_get_tput_stats(mhd_wifi_tput_stats_t *stats);
+
+/**
+ * Reset host-side throughput counters and restart the collection interval.
+ * @return MHD_SUCCESS, or MHD_UNSUPPORTED when collection is disabled.
+ */
+mhd_result_t mhd_wifi_api_reset_tput_stats(void);
+
+/**
+ * Get WLAN crash-dump metadata and flash-region offsets/sizes without printing.
+ * @param[out] status Caller-owned status; modified only on success.
+ * @return MHD_SUCCESS, MHD_BADARG for NULL, MHD_ERROR on flash failure,
+ * or MHD_UNSUPPORTED when this platform has no flash-dump backend.
+ */
+mhd_result_t mhd_wifi_api_get_dump_status(mhd_wifi_dump_status_t *status);
+
+/* Erase crash-dump metadata; returns MHD_SUCCESS, MHD_ERROR or MHD_UNSUPPORTED. */
+mhd_result_t mhd_wifi_api_erase_dump_header(void);
+
+/* Erase all WLAN dump regions; same result codes as header erase. */
+mhd_result_t mhd_wifi_api_erase_dump(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* __MHD_WIFI_API_H_INCLUDED__ */

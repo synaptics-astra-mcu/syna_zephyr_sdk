@@ -1,5 +1,5 @@
 diff --git a/src/drivers/driver_zephyr.c b/src/drivers/driver_zephyr.c
-index f83aa2f80..a1ef626a9 100644
+index f83aa2f80..c46bca53e 100644
 --- a/src/drivers/driver_zephyr.c
 +++ b/src/drivers/driver_zephyr.c
 @@ -41,6 +41,7 @@ const struct zep_wpa_supp_dev_ops *get_dev_ops(const struct device *dev)
@@ -130,7 +130,30 @@ index f83aa2f80..a1ef626a9 100644
  		} else if (event == EVENT_TX_STATUS) {
  			union wpa_event_data *data_tmp = msg.data;
  			const struct ieee80211_hdr *hdr;
-@@ -540,6 +637,12 @@ void wpa_drv_zep_event_proc_auth_resp(struct zep_drv_if_ctx *if_ctx,
+@@ -232,6 +329,22 @@ void wpa_supplicant_event_wrapper(void *ctx,
+ 						  data->assoc_info.resp_frame_len);
+ 				data_tmp->assoc_info.resp_frame = resp_frame;
+ 			}
++			if (data->assoc_info.beacon_ies) {
++				u8 *beacon_ies = os_memdup(data->assoc_info.beacon_ies,
++							 data->assoc_info.beacon_ies_len);
++
++				if (!beacon_ies) {
++					wpa_printf(MSG_ERROR, "%s: Failed to copy beacon IEs",
++						   __func__);
++					os_free((void *)data_tmp->assoc_info.addr);
++					os_free((void *)data_tmp->assoc_info.req_ies);
++					os_free((void *)data_tmp->assoc_info.resp_ies);
++					os_free((void *)data_tmp->assoc_info.resp_frame);
++					os_free(msg.data);
++					return;
++				}
++				data_tmp->assoc_info.beacon_ies = beacon_ies;
++			}
+ 		} else if (event == EVENT_ASSOC_REJECT) {
+ 			union wpa_event_data *data_tmp = msg.data;
+ 			char *bssid = os_zalloc(ETH_ALEN);
+@@ -540,6 +653,12 @@ void wpa_drv_zep_event_proc_auth_resp(struct zep_drv_if_ctx *if_ctx,
  			     event);
  }
  
@@ -143,7 +166,7 @@ index f83aa2f80..a1ef626a9 100644
  
  void wpa_drv_zep_event_proc_assoc_resp(struct zep_drv_if_ctx *if_ctx,
  				       union wpa_event_data *event,
-@@ -1231,6 +1334,9 @@ struct hostapd_hw_modes *wpa_drv_zep_get_hw_feature_data(void *priv,
+@@ -1231,6 +1350,9 @@ struct hostapd_hw_modes *wpa_drv_zep_get_hw_feature_data(void *priv,
  	if_ctx = priv;
  
  	dev_ops = get_dev_ops(if_ctx->dev_ctx);
@@ -153,7 +176,7 @@ index f83aa2f80..a1ef626a9 100644
  	if (!dev_ops || !dev_ops->get_wiphy) {
  		wpa_printf(MSG_ERROR, "%s: get_wiphy op not supported", __func__);
  		goto out;
-@@ -1351,6 +1457,7 @@ static void *wpa_drv_zep_init(void *ctx,
+@@ -1351,6 +1473,7 @@ static void *wpa_drv_zep_init(void *ctx,
  	callbk_fns.scan_res = wpa_drv_zep_event_proc_scan_res;
  	callbk_fns.sched_scan_stopped = wpa_drv_zep_event_proc_sched_scan_stopped;
  	callbk_fns.auth_resp = wpa_drv_zep_event_proc_auth_resp;
@@ -161,7 +184,7 @@ index f83aa2f80..a1ef626a9 100644
  	callbk_fns.assoc_resp = wpa_drv_zep_event_proc_assoc_resp;
  	callbk_fns.deauth = wpa_drv_zep_event_proc_deauth;
  	callbk_fns.disassoc = wpa_drv_zep_event_proc_disassoc;
-@@ -1493,8 +1600,8 @@ static void wpa_drv_zep_hapd_deinit(void *priv)
+@@ -1493,8 +1616,8 @@ static void wpa_drv_zep_hapd_deinit(void *priv)
  
  	if_ctx = priv;
  
@@ -172,7 +195,7 @@ index f83aa2f80..a1ef626a9 100644
  		wpa_printf(MSG_ERROR, "%s: No op registered for hapd deinit", __func__);
  		return;
  	}
-@@ -1900,6 +2007,12 @@ static int wpa_drv_zep_associate(void *priv,
+@@ -1900,6 +2023,12 @@ static int wpa_drv_zep_associate(void *priv,
  	}
  
  	if_ctx = priv;
@@ -185,7 +208,150 @@ index f83aa2f80..a1ef626a9 100644
  
  	dev_ops = get_dev_ops(if_ctx->dev_ctx);
  	if (!dev_ops) {
-@@ -2787,6 +2900,8 @@ out:
+@@ -1940,28 +2069,19 @@ out:
+ }
+ 
+ 
+-static int _wpa_drv_zep_set_key(void *priv,
+-				const char *ifname,
+-				enum wpa_alg alg,
+-				const u8 *addr,
+-				int key_idx,
+-				int set_tx,
+-				const u8 *seq,
+-				size_t seq_len,
+-				const u8 *key,
+-				size_t key_len,
+-				enum key_flag key_flag)
++static int wpa_drv_zep_set_key(void *priv,
++				struct wpa_driver_set_key_params *params)
+ {
+ 	struct zep_drv_if_ctx *if_ctx = NULL;
+ 	const struct zep_wpa_supp_dev_ops *dev_ops;
+ 	struct net_if *iface;
+ 	int ret = -1;
+ 
+-	if (!priv) {
+-		wpa_printf(MSG_ERROR, "%s: Invalid handle", __func__);
++	if (!priv || !params) {
++		wpa_printf(MSG_ERROR, "%s: Invalid params", __func__);
+ 		goto out;
+ 	}
+-	if ((alg != WPA_ALG_NONE) && !key) {
++	if ((params->alg != WPA_ALG_NONE) && !params->key) {
+ 		wpa_printf(MSG_ERROR,
+ 			   "%s: Missing mandatory params",
+ 			   __func__);
+@@ -1970,7 +2090,7 @@ static int _wpa_drv_zep_set_key(void *priv,
+ 
+ 	if_ctx = priv;
+ 	dev_ops = get_dev_ops(if_ctx->dev_ctx);
+-	if (!dev_ops || !dev_ops->set_key) {
++	if (!dev_ops || (!dev_ops->set_key_ext && !dev_ops->set_key)) {
+ 		wpa_printf(MSG_ERROR, "%s: set_key op not supported", __func__);
+ 		goto out;
+ 	}
+@@ -1986,29 +2106,32 @@ static int _wpa_drv_zep_set_key(void *priv,
+ 	}
+ 
+ 	wpa_printf(MSG_DEBUG, "%s: priv:%p alg %d addr %p key_idx %d set_tx %d seq %p "
+-		   "seq_len %d key %p key_len %d key_flag %x",
++		   "seq_len %zu key %p key_len %zu key_flag %x link_id %d",
+ 		   __func__,
+ 		   if_ctx->dev_priv,
+-		   alg, addr,
+-		   key_idx,
+-		   set_tx,
+-		   seq,
+-		   seq_len,
+-		   key,
+-		   key_len,
+-		   key_flag);
+-
+-	ret = dev_ops->set_key(if_ctx->dev_priv,
+-			       ifname,
+-			       alg,
+-			       addr,
+-			       key_idx,
+-			       set_tx,
+-			       seq,
+-			       seq_len,
+-			       key,
+-			       key_len,
+-			       key_flag);
++		   params->alg, params->addr,
++		   params->key_idx,
++		   params->set_tx,
++		   params->seq,
++		   params->seq_len,
++		   params->key,
++		   params->key_len,
++		   params->key_flag, params->link_id);
++
++	if (dev_ops->set_key_ext)
++		ret = dev_ops->set_key_ext(if_ctx->dev_priv, params);
++	else
++		ret = dev_ops->set_key(if_ctx->dev_priv,
++				       params->ifname,
++				       params->alg,
++				       params->addr,
++				       params->key_idx,
++				       params->set_tx,
++				       params->seq,
++				       params->seq_len,
++				       params->key,
++				       params->key_len,
++				       params->key_flag);
+ 	if (ret) {
+ 		wpa_printf(MSG_ERROR, "%s: set_key op failed", __func__);
+ 		goto out;
+@@ -2018,20 +2141,32 @@ out:
+ }
+ 
+ 
+-static int wpa_drv_zep_set_key(void* priv,
+-			       struct wpa_driver_set_key_params *params)
++static int wpa_drv_zep_get_sta_mlo_info(void *priv,
++				       struct driver_sta_mlo_info *mlo_info)
+ {
+-	return _wpa_drv_zep_set_key(priv,
+-				    params->ifname,
+-				    params->alg,
+-				    params->addr,
+-				    params->key_idx,
+-				    params->set_tx,
+-				    params->seq,
+-				    params->seq_len,
+-				    params->key,
+-				    params->key_len,
+-				    params->key_flag);
++	struct zep_drv_if_ctx *if_ctx = priv;
++	const struct zep_wpa_supp_dev_ops *dev_ops;
++	int ret;
++
++	if (!if_ctx || !mlo_info) {
++		wpa_printf(MSG_ERROR, "%s: Invalid params", __func__);
++		return -1;
++	}
++
++	os_memset(mlo_info, 0, sizeof(*mlo_info));
++	dev_ops = get_dev_ops(if_ctx->dev_ctx);
++	if (!dev_ops || !dev_ops->get_sta_mlo_info) {
++		if (!(if_ctx->capa.flags2 & WPA_DRIVER_FLAGS2_MLO))
++			return 0;
++		wpa_printf(MSG_ERROR, "%s: MLO advertised without link info op",
++			   __func__);
++		return -1;
++	}
++
++	ret = dev_ops->get_sta_mlo_info(if_ctx->dev_priv, mlo_info);
++	if (ret)
++		wpa_printf(MSG_ERROR, "%s: get_sta_mlo_info op failed", __func__);
++	return ret;
+ }
+ 
+ 
+@@ -2787,6 +2922,8 @@ out:
  	return ret;
  }
  
@@ -194,7 +360,7 @@ index f83aa2f80..a1ef626a9 100644
  int wpa_drv_zep_send_mlme(void *priv, const u8 *data, size_t data_len, int noack,
  	unsigned int freq, const u16 *csa_offs, size_t csa_offs_len, int no_encrypt,
  	unsigned int wait, int link_id)
-@@ -2824,6 +2939,19 @@ out:
+@@ -2824,6 +2961,19 @@ out:
  	return ret;
  }
  
@@ -214,7 +380,15 @@ index f83aa2f80..a1ef626a9 100644
  int wpa_drv_hapd_send_eapol(void *priv, const u8 *addr, const u8 *data, size_t data_len,
                              int encrypt, const u8 *own_addr, u32 flags, int link_id)
  {
-@@ -3121,6 +3249,9 @@ const struct wpa_driver_ops wpa_driver_zep_ops = {
+@@ -3108,6 +3258,7 @@ const struct wpa_driver_ops wpa_driver_zep_ops = {
+ 	.authenticate = wpa_drv_zep_authenticate,
+ 	.associate = wpa_drv_zep_associate,
+ 	.get_capa = wpa_drv_zep_get_capa,
++	.get_sta_mlo_info = wpa_drv_zep_get_sta_mlo_info,
+ 	.get_bssid = wpa_drv_zep_get_bssid,
+ 	.get_ssid = wpa_drv_zep_get_ssid,
+ 	.set_supp_port = wpa_drv_zep_set_supp_port,
+@@ -3121,6 +3272,9 @@ const struct wpa_driver_ops wpa_driver_zep_ops = {
  	.get_conn_info = wpa_drv_zep_get_conn_info,
  	.set_country = wpa_drv_zep_set_country,
  	.get_country = wpa_drv_zep_get_country,
@@ -224,7 +398,7 @@ index f83aa2f80..a1ef626a9 100644
  #ifdef CONFIG_AP
  #ifdef CONFIG_WIFI_NM_HOSTAPD_AP
  	.hapd_init = wpa_drv_zep_hapd_init,
-@@ -3128,14 +3259,11 @@ const struct wpa_driver_ops wpa_driver_zep_ops = {
+@@ -3128,14 +3282,11 @@ const struct wpa_driver_ops wpa_driver_zep_ops = {
  	.do_acs = wpa_drv_zep_do_acs,
  #endif
  	.hapd_send_eapol = wpa_drv_hapd_send_eapol,
@@ -240,7 +414,7 @@ index f83aa2f80..a1ef626a9 100644
  	.sta_disassoc = wpa_drv_zep_sta_disassoc,
  	.sta_remove = wpa_drv_zep_sta_remove,
 diff --git a/src/drivers/driver_zephyr.h b/src/drivers/driver_zephyr.h
-index b86031d74..15ccfcdcf 100644
+index b86031d74..1f41004bd 100644
 --- a/src/drivers/driver_zephyr.h
 +++ b/src/drivers/driver_zephyr.h
 @@ -185,6 +185,8 @@ struct zep_wpa_supp_dev_callbk_fns {
@@ -283,3 +457,15 @@ index b86031d74..15ccfcdcf 100644
  
  	int (*register_frame)(void *if_priv,
  			u16 type, const u8 *match, size_t match_len,
+@@ -376,6 +388,11 @@ struct zep_wpa_supp_dev_ops {
+ 	int (*get_inact_sec)(void *if_priv, const u8 *addr);
+ 	void (*send_action_cancel_wait)(void *priv);
+ 	int (*signal_monitor)(void *if_priv, int threshold, int hysteresis);
++	int (*get_sta_mlo_info)(void *if_priv,
++				struct driver_sta_mlo_info *mlo_info);
++	/* Optional full-parameter key path, including the MLO link ID. */
++	int (*set_key_ext)(void *if_priv,
++			   struct wpa_driver_set_key_params *params);
+ };
+ 
+ #endif /* DRIVER_ZEPHYR_H */

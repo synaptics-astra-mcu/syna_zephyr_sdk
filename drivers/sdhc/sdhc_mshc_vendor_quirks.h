@@ -95,6 +95,42 @@ DT_INST_FOREACH_STATUS_OKAY(QUIRK_SYNA_SL261X_EMMC_DEFINE)
 
 #endif /* DT_HAS_COMPAT_STATUS_OKAY(syna_sl261x_emmc) */
 
+#if DT_HAS_COMPAT_STATUS_OKAY(syna_sl261x_a55_sd)
+
+#include <zephyr/sys/device_mmio.h>
+
+static int klamath_sd_select_slot(uintptr_t address)
+{
+	mm_reg_t mux;
+
+	device_map(&mux, address, sizeof(uint32_t), K_MEM_CACHE_NONE);
+	/* Bits 5:4 select the removable SD slot when set to 3. */
+	sys_write32(sys_read32(mux) | GENMASK(5, 4), mux);
+
+	/* Clock and reset drivers use the same page under direct mapping. */
+	if (!IS_ENABLED(CONFIG_KERNEL_DIRECT_MAP)) {
+		device_unmap(mux, sizeof(uint32_t));
+	}
+
+	return 0;
+}
+
+#define KLAMATH_SD_QUIRK_DEFINE(n) \
+	IF_ENABLED(DT_INST_NODE_HAS_COMPAT(n, syna_sl261x_a55_sd), ( \
+		static int klamath_sd_select_slot_##n(const struct device *dev) \
+		{ \
+			ARG_UNUSED(dev); \
+			return klamath_sd_select_slot(DT_INST_REG_ADDR_BY_NAME(n, slot_mux)); \
+		} \
+		static const struct dwc_mshc_vendor_quirks klamath_sd_quirks_##n = { \
+			.pre_enable = klamath_sd_select_slot_##n, \
+		}; \
+	))
+
+DT_INST_FOREACH_STATUS_OKAY(KLAMATH_SD_QUIRK_DEFINE)
+
+#endif /* DT_HAS_COMPAT_STATUS_OKAY(syna_sl261x_a55_sd) */
+
 /* Add next vendor quirks definition above this line */
 
 #endif /* ZEPHYR_DRIVERS_SDHC_MSHC_VENDOR_QUIRKS_H */

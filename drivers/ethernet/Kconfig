@@ -6,5 +6,6 @@
 if ETH_DRIVER
 
 rsource "Kconfig.dwmac_syna_sl261x"
+rsource "Kconfig.dwmac_syna_sl261x_a55"
 
 endif # "Ethernet Drivers"

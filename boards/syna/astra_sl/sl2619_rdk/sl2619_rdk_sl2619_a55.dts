@@ -26,3 +26,20 @@
 		zephyr,memory-region = "DRAM";
 	};
 };
+
+&sm_clock {
+	status = "okay";
+};
+
+&spi1 {
+	pinctrl-0 = <&sm_spi1_sdo &sm_spi1_sdi &sm_spi1_clk &sm_spi1_ss3n>;
+	pinctrl-names = "default";
+};
+
+&xspi0 {
+	quad-enable-bit = <9>;
+	quad-read-sr2-command = <0x35>;
+	pinctrl-0 = <&sm_xspi_data0 &sm_xspi_data1 &sm_xspi_data2
+		     &sm_xspi_data3 &sm_xspi_clk &sm_xspi_cs0>;
+	pinctrl-names = "default";
+};

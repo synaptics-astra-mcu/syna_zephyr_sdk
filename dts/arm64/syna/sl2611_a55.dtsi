@@ -19,6 +19,20 @@
 	#size-cells = <1>;
 	interrupt-parent = <&gic>;
 
+	chosen {
+		zephyr,entropy = &optee_rng;
+	};
+
+	optee: optee {
+		compatible = "linaro,optee-tz";
+		method = "smc";
+	};
+
+	optee_rng: entropy {
+		compatible = "linaro,optee-rng";
+		tee = <&optee>;
+	};
+
 	cpus {
 		#address-cells = <1>;
 		#size-cells = <0>;
@@ -163,6 +177,30 @@
 			#clock-cells = <1>;
 			clocks = <&osc>;
 			bypass-shift = <3>;
+		};
+
+		gmac0: ethernet@f7a04000 {
+			compatible = "syna,dwmac-sl261x-a55", "snps,designware-ethernet",
+				     "snps,dwmac";
+			reg = <0xf7a04000 0x2000>, <0xf7e10a04 4>, <0xf7e10a18 4>;
+			reg-names = "mac", "mdio_mux", "rgmii_control";
+			clocks = <&clk CLK_GETHRGMII>, <&gateclk CLK_GETHRGMIISYS>;
+			interrupts = <GIC_SPI 15 IRQ_TYPE_LEVEL IRQ_DEFAULT_PRIORITY>;
+			snps,clk-csr = <7>;
+			syna,mdio-mux-select = <0>;
+			status = "disabled";
+		};
+
+		gmac1: ethernet@f7a06000 {
+			compatible = "syna,dwmac-sl261x-a55", "snps,designware-ethernet",
+				     "snps,dwmac";
+			reg = <0xf7a06000 0x2000>, <0xf7e10a04 4>, <0xf7e10a3c 4>;
+			reg-names = "mac", "mdio_mux", "rgmii_control";
+			clocks = <&clk CLK_GETHRGMII1>, <&gateclk CLK_GETHRGMII1SYS>;
+			interrupts = <GIC_SPI 16 IRQ_TYPE_LEVEL IRQ_DEFAULT_PRIORITY>;
+			snps,clk-csr = <7>;
+			syna,mdio-mux-select = <1>;
+			status = "disabled";
 		};
 
 		uart4: uart@f7f00000 {

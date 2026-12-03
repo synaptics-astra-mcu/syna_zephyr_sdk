@@ -7,6 +7,7 @@
 
 #include "syna/sl2619_a55.dtsi"
 #include <syna/astra_sl/sl261x/sl261x_pinctrl.dtsi>
+#include "sl2619_rdk_sl2619_a55_storage.dtsi"
 
 / {
 	aliases {

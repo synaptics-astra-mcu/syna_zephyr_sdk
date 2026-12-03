@@ -43,6 +43,7 @@
 #define SYNA_SPIM_CLK		((NO_CLK_ID << SER_ID) |  8 | (SPIM_CTRL << CTRL_REG))
 #define SYNA_SPIS_CLK		((NO_CLK_ID << SER_ID) |  9 | (SPIS_CTRL << CTRL_REG))
 #define SYNA_I3C_CLK		((NO_CLK_ID << SER_ID) | 10 | (I3C_CTRL << CTRL_REG))
+#define SYNA_XSPI_CLK		((12 << SER_ID) | 11 | (XSPI_CTRL << CTRL_REG))
 #define SYNA_PWM_CLK		((NO_CLK_ID << SER_ID) | 15 | (PWM_CTRL << CTRL_REG))
 #define SYNA_CAN0_CLK		((15 << SER_ID) | 16 | (CAN0_CTRL << CTRL_REG))
 #define SYNA_CAN1_CLK		((16 << SER_ID) | 17 | (CAN1_CTRL << CTRL_REG))

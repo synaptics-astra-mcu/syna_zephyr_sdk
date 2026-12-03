@@ -5,5 +5,6 @@ if ENTROPY_GENERATOR
 
 rsource "Kconfig.syna_bcm"
 rsource "Kconfig.dwc_trng"
+rsource "Kconfig.optee"
 
 endif

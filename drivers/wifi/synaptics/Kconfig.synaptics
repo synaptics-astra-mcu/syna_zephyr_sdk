@@ -58,4 +58,4 @@ config SYNA_WIFI_BACKEND_SUPPLICANT
 
 endif
 
-rsource "supp_drv/Kconfig"
+orsource "supp_drv/Kconfig"

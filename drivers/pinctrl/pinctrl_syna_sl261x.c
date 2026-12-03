@@ -90,10 +90,13 @@ int pinctrl_configure_pins(const pinctrl_soc_pin_t *pins, uint8_t pin_cnt,
 		}
 	}
 
-	device_unmap(mux, 0x100);
-	device_unmap(cfg, 0x100);
-	device_unmap(mux_sm, 0x100);
-	device_unmap(cfg_sm, 0x100);
+	/* Direct mappings share the physical page with other SM devices. */
+	if (!IS_ENABLED(CONFIG_KERNEL_DIRECT_MAP)) {
+		device_unmap(mux, 0x100);
+		device_unmap(cfg, 0x100);
+		device_unmap(mux_sm, 0x100);
+		device_unmap(cfg_sm, 0x100);
+	}
 
 	return 0;
 }

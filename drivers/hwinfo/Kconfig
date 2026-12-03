@@ -17,6 +17,7 @@ config HWINFO_SYNA_SL261X
 	bool "Synaptics SL261X hwinfo"
 	default y
 	depends on SOC_SERIES_SL261X
+	depends on DT_HAS_SYNA_SL261X_HWINFO_ENABLED
 	select HWINFO_HAS_DRIVER
 	help
 	  Enable Synaptics hwinfo driver

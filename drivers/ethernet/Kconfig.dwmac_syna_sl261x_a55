@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+
+config ETH_DWMAC_SYNA_SL261X_A55
+	def_bool y
+	depends on ETH_DWMAC_MMU && DT_HAS_SYNA_DWMAC_SL261X_A55_ENABLED

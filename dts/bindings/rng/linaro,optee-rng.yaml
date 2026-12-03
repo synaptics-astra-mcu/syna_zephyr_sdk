@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+
+description: OP-TEE hardware RNG pseudo trusted application
+
+compatible: "linaro,optee-rng"
+
+include: base.yaml
+
+properties:
+  tee:
+    type: phandle
+    required: true
+    description: OP-TEE firmware interface.

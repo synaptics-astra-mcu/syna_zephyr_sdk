@@ -17,8 +17,11 @@ if FLASH_CAD_XSPI
 
 menu "Cadence xSPI read-while-write"
 
+DT_COMPAT_CDNS_XSPI := cdns,xspi
+
 config CDNS_XSPI_RWW
 	bool "Enable Cadence xSPI program/erase suspend time slicing"
+	default n if $(dt_compat_any_has_prop,$(DT_COMPAT_CDNS_XSPI),stig-only)
 	default y
 	help
 	  Enables RWW time slicing using program/erase suspend and resume

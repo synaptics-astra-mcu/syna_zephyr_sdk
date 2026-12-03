@@ -34,6 +34,14 @@ properties:
     type: int
     description: Flash memory size in bits.
 
+  stig-only:
+    type: boolean
+    description: |
+      Use STIG commands for reads, programs and erases. Program and erase use
+      single-bit commands. The
+      xspi_xip register range describes the SDMA FIFO aperture. Specify the
+      flash capacity in bits using size.
+
   use-direct-mode:
     type: boolean
     description: Enable direct mode for read/write operations instead of STIG mode
@@ -52,6 +60,11 @@ properties:
         - "single": SPI mode.
         - "quad": Quad SPI mode.
         - "octa": Octal SPI mode.
+
+      For a STIG-only controller, "quad" selects the 1-1-4 Quad Output Fast
+      Read (0x6B) command when the configured quad-enable status bit is set.
+      The driver reads that bit and falls back to single-bit reads if it is
+      clear. This mode does not change the flash status register.
 
   stig-chip-select:
     type: int
@@ -73,7 +86,7 @@ properties:
 
   quad-read-dummy:
     type: int
-    description: Number of dummy cycles used by quad-read direct mode.
+    description: Number of dummy cycles for quad reads (STIG default 8, direct default 6).
 
   quad-enable-command:
     type: int

@@ -112,7 +112,7 @@ index 01428376f2f..00000000000
 -  socs:
 -  - name: sr100
 diff --git a/modules/hostap/src/supp_api.c b/modules/hostap/src/supp_api.c
-index 756ac507b68..4fe21f969bb 100644
+index 756ac507b68..0185a68de84 100644
 --- a/modules/hostap/src/supp_api.c
 +++ b/modules/hostap/src/supp_api.c
 @@ -1486,7 +1486,9 @@ int supplicant_status(const struct device *dev, struct wifi_iface_status *status
@@ -126,6 +126,16 @@ index 756ac507b68..4fe21f969bb 100644
  		status->wpa3_ent_type = wpas_key_mgmt_to_zephyr_wpa3_ent(key_mgmt);
  		status->security = wpas_key_mgmt_to_zephyr(0, ssid, key_mgmt, proto, sae_pwe);
  		status->mfp = get_mfp(ssid->ieee80211w);
+@@ -1510,7 +1512,8 @@ int supplicant_status(const struct device *dev, struct wifi_iface_status *status
+ 		status->iface_mode = get_iface_mode(ssid->mode);
+ 
+ 		if (wpa_s->connection_set == 1) {
+-			status->link_mode = wpa_s->connection_he ? WIFI_6 :
++			status->link_mode = wpa_s->connection_eht ? WIFI_7 :
++					wpa_s->connection_he ? WIFI_6 :
+ 					wpa_s->connection_vht ? WIFI_5 :
+ 					wpa_s->connection_ht ? WIFI_4 :
+ 					wpa_s->connection_g ? WIFI_3 :
 diff --git a/drivers/serial/uart_ns16550.c b/drivers/serial/uart_ns16550.c
 --- a/drivers/serial/uart_ns16550.c
 +++ b/drivers/serial/uart_ns16550.c

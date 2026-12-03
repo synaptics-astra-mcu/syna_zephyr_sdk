@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+
+config ENTROPY_OPTEE
+	bool "OP-TEE hardware RNG"
+	default y
+	depends on OPTEE && DT_HAS_LINARO_OPTEE_RNG_ENABLED
+	select ENTROPY_HAS_DRIVER
+	help
+	  Read hardware entropy from the OP-TEE RNG pseudo trusted application.
+	  Requests must run in thread context.
+
+config ENTROPY_OPTEE_INIT_PRIORITY
+	int "OP-TEE RNG device initialization priority"
+	depends on ENTROPY_OPTEE
+	default 51
+	help
+	  Initialize after the OP-TEE driver, before entropy clients.

@@ -1,0 +1,114 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/reset/syna_sl_reset.h>
+
+/ {
+	sd_vmmc: sd-slot-power {
+		compatible = "regulator-fixed";
+		regulator-name = "SD slot power";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		enable-gpios = <&gpio_exp1 7 GPIO_ACTIVE_HIGH>;
+		startup-delay-us = <5000>;
+		status = "disabled";
+	};
+
+	sd_vqmmc: sd-slot-io {
+		compatible = "regulator-gpio";
+		regulator-name = "SD slot I/O";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		regulator-init-microvolt = <3300000>;
+		gpios = <&gpio_exp0 0 GPIO_ACTIVE_HIGH>;
+		states = <3300000 0>;
+		status = "disabled";
+	};
+
+	emmc_vcc: emmc-vcc {
+		compatible = "regulator-fixed";
+		regulator-always-on;
+		regulator-name = "eMMC fixed VCC";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		status = "disabled";
+	};
+
+	emmc_vccq: emmc-vccq {
+		compatible = "regulator-fixed";
+		regulator-always-on;
+		regulator-name = "eMMC fixed VCCQ";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		status = "disabled";
+	};
+
+	aliases {
+		sdhc1 = &wlan_sdio;
+	};
+
+	wlan_vcc: wlan-vcc {
+		compatible = "regulator-fixed";
+		regulator-name = "WLAN 3.3 V";
+		regulator-always-on;
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		status = "disabled";
+	};
+
+	soc {
+		wlan_sdio: sdhc@f7a01000 {
+			compatible = "snps,mshc";
+			reg = <0xf7a01000 0x1000>;
+			clocks = <&clk CLK_SD0>, <&gateclk CLK_SDIOSYS>;
+			clock-names = "core", "bus";
+			resets = <&reset SYNA_SL_RESET(0x30, 2, 1)>;
+			pinctrl-0 = <>;
+			pinctrl-names = "default";
+			vmmc-supply = <&wlan_vcc>;
+			vmmcq-supply = <&wlan_vcc>;
+			syna,sdio-phy-offset = <0x300>;
+			reset-gpios = <&gpio_exp1 2 GPIO_ACTIVE_LOW>;
+			max-bus-freq = <400000>;
+			min-bus-freq = <400000>;
+			no-dma;
+			status = "disabled";
+		};
+
+		emmc: sdhc@f7a00000 {
+			compatible = "snps,mshc";
+			reg = <0xf7a00000 0x1000>;
+			clocks = <&clk CLK_EMMC>, <&gateclk CLK_EMMCSYS>;
+			clock-names = "core", "bus";
+			pinctrl-0 = <>;
+			pinctrl-names = "default";
+			vmmc-supply = <&emmc_vcc>;
+			vmmcq-supply = <&emmc_vccq>;
+			syna,emmc-phy-offset = <0x300>;
+			status = "disabled";
+		};
+
+		microsd: sdhc@f7a02000 {
+			compatible = "syna,sl261x-a55-sd", "snps,mshc";
+			reg = <0xf7a02000 0x1000>, <0xf7e10040 0x4>;
+			reg-names = "host", "slot_mux";
+			clocks = <&clk CLK_SD1>, <&gateclk CLK_SDIO1SYS>;
+			clock-names = "core", "bus";
+			resets = <&reset SYNA_SL_RESET(0x30, 7, 1)>;
+			pinctrl-0 = <&sdio2_dat0 &sdio2_dat1 &sdio2_dat2 &sdio2_dat3
+				     &sdio2_cmd &sdio2_clk &sdio2_cdn_b>;
+			pinctrl-names = "default";
+			vmmc-supply = <&sd_vmmc>;
+			vmmcq-supply = <&sd_vqmmc>;
+			status = "disabled";
+		};
+	};
+};
+
+&sdio2_dat0 { drive-strength = <10>; input-enable; };
+&sdio2_dat1 { drive-strength = <10>; input-enable; };
+&sdio2_dat2 { drive-strength = <10>; input-enable; };
+&sdio2_dat3 { drive-strength = <10>; input-enable; };
+&sdio2_cmd { drive-strength = <10>; input-enable; };
+&sdio2_clk { drive-strength = <10>; };
+&sdio2_cdn_b { drive-strength = <7>; input-enable; };

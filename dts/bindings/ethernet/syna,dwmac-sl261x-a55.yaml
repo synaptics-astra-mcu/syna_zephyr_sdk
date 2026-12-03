@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+
+description: Synaptics SL261x A55 DesignWare Ethernet controller
+compatible: "syna,dwmac-sl261x-a55"
+
+include: ["snps,designware-ethernet.yaml", "pinctrl-device.yaml"]
+
+properties:
+  clocks:
+    required: true
+  syna,mdio-mux-select:
+    type: int
+    required: true
+    enum: [0, 1]
+    description: Select the MDIO bus for MAC0 or MAC1.
+  phy-reset-gpios:
+    type: phandle-array
+    required: true
+    description: GPIO used for the external RGMII PHY reset.

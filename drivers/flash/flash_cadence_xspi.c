@@ -20,6 +20,7 @@
 #include <zephyr/cache.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/sys/barrier.h>
+#include <zephyr/sys/byteorder.h>
 #include "spi_nor.h"
 #include "jesd216.h"
 
@@ -37,6 +38,8 @@ struct cad_xspi_params {
 	uintptr_t xip_base;
 	uintptr_t sdma_base;
 	uint32_t xip_size;
+	bool stig_only;
+	bool fifo64;
 	uint8_t current_io;
 	uint32_t read_dummy;
 	uint8_t stig_chip_select;
@@ -52,8 +55,8 @@ struct cadence_xspi_phy_config {
 };
 
 struct flash_cad_xspi_priv {
-	DEVICE_MMIO_NAMED_RAM(reg_base);
-	DEVICE_MMIO_NAMED_RAM(xip_base);
+	DEVICE_MMIO_NAMED_RAM(xspi_reg);
+	DEVICE_MMIO_NAMED_RAM(xspi_xip);
 	struct cad_xspi_params params;
 	struct k_sem sem;
 #if defined(CONFIG_CDNS_XSPI_RWW)
@@ -96,7 +99,8 @@ struct flash_cad_xspi_config {
 	const uint32_t assigned_clock_rate;
 #endif /* CONFIG_CLOCK_CONTROL */
 #if defined(CONFIG_RESET)
-	const struct reset_dt_spec reset;
+	const struct reset_dt_spec *resets;
+	size_t num_resets;
 #endif /* CONFIG_RESET */
 #if CONFIG_FLASH_PAGE_LAYOUT
 	const struct flash_pages_layout pages_layout;
@@ -120,6 +124,8 @@ struct flash_cad_xspi_config {
 #define XSPI_CTRL_INTR_ENABLE         0x114
 #define XSPI_CTRL_CTRL_CONFIG         0x230
 #define XSPI_CTRL_DMA_SETTINGS        0x23c
+#define XSPI_CTRL_FEATURES           0xf04
+#define XSPI_FEATURE_SDMA_WIDTH_64   BIT(21)
 #define XSPI_CTRL_SDMA_SIZE           0x240
 #define XSPI_CTRL_SDMA_TRD_INFO       0x244
 #define XSPI_CTRL_XIP_MODE_CFG        0x388
@@ -280,6 +286,7 @@ struct flash_cad_xspi_config {
 /* Read sequence operation codes */
 #define XSPI_OP_RD            0x03
 #define XSPI_OP_RD_1_2_2      0xBB
+#define XSPI_OP_RD_1_1_4      0x6B
 #define XSPI_OP_RD_1_4_4      0xEB
 #define XSPI_OP_RD_8_8_8_4B   0xEC
 
@@ -1081,77 +1088,78 @@ static int xspic_wait_for_data(struct cad_xspi_params *cad_params)
 	return -ETIMEDOUT;
 }
 
-static void xspic_copy(void *dest, const void *src, size_t len)
+/* Fixed SDMA FIFOs reuse one port; linear SDMA and XIP advance within the window. */
+static uintptr_t xspic_window_addr(uintptr_t base, size_t pos, bool fixed)
 {
-	uint8_t *b_dest = (uint8_t *)dest;
-	const uint8_t *b_src = (const uint8_t *)src;
-	uint64_t *l_dest;
-	const uint64_t *l_src;
-	uintptr_t src_align = (uintptr_t)src & 7U;
-	uintptr_t dest_align = (uintptr_t)dest & 7U;
+	return fixed ? base : base + pos;
+}
 
-	/*
-	 * The 64-bit fast path is only safe when source and destination have the
-	 * same alignment offset. Otherwise one side can become aligned while the
-	 * other remains unaligned, which faults on Cortex-M55.
-	 *
-	 * For XSPI/XIP-backed regions, falling back to libc memcpy() here can also
-	 * introduce controller/MMIO-unfriendly access patterns. Use an explicit
-	 * byte-copy fallback instead.
-	 */
-	if (src_align != dest_align) {
-		while (len-- > 0U) {
-			*b_dest++ = *b_src++;
+static void xspic_window_read(uintptr_t base, uint8_t *buf, size_t len, bool fixed,
+			      bool fifo64)
+{
+	size_t pos = 0;
+	bool wide = fifo64;
+
+	if (!fixed) {
+		/*
+		 * Preserve the linear window's 64-bit fast path only when both
+		 * ends can be aligned together. Otherwise use byte accesses.
+		 */
+		wide = (base & 7U) == ((uintptr_t)buf & 7U);
+		while (wide && pos < len && ((base + pos) & 7U)) {
+			buf[pos] = sys_read8(base + pos);
+			pos++;
 		}
-		return;
 	}
 
-	while (((uintptr_t)b_src & 7U) && (len > 0U)) {
-		*b_dest++ = *b_src++;
-		len--;
+	if (wide) {
+		for (; len - pos >= sizeof(uint64_t); pos += sizeof(uint64_t)) {
+			uint64_t word = sys_read64(xspic_window_addr(base, pos, fixed));
+
+			memcpy(buf + pos, &word, sizeof(word));
+		}
+	} else if (fixed) {
+		for (; len - pos >= sizeof(uint32_t); pos += sizeof(uint32_t)) {
+			uint32_t word = sys_read32(base);
+
+			memcpy(buf + pos, &word, sizeof(word));
+		}
 	}
 
-	l_dest = (uint64_t *)b_dest;
-	l_src = (const uint64_t *)b_src;
-	while (len >= 8) {
-		*l_dest++ = *l_src++;
-		len -= 8;
-	}
-
-	b_dest = (uint8_t *)l_dest;
-	b_src = (const uint8_t *)l_src;
-	while (len-- > 0) {
-		*b_dest++ = *b_src++;
+	for (; pos < len; pos++) {
+		buf[pos] = sys_read8(xspic_window_addr(base, pos, fixed));
 	}
 }
 
-static void xspic_mmio_write(uintptr_t dest, const uint8_t *src, size_t len)
+static void xspic_window_write(uintptr_t base, const uint8_t *buf, size_t len, bool fixed,
+			       bool fifo64)
 {
-	size_t pos = 0U;
+	size_t pos = 0;
 
-	/*
-	 * Push data into the XSPI staging window with explicit 32-bit stores for
-	 * the bulk path. The SR100 aperture behaves more like a controller RAM/FIFO
-	 * than normal system SRAM, so avoiding libc memcpy() access patterns here
-	 * gives us tighter control over store width and ordering.
-	 */
-	while ((len - pos) >= sizeof(uint32_t)) {
-		uint32_t word;
+	if (fifo64) {
+		for (; len - pos >= sizeof(uint64_t); pos += sizeof(uint64_t)) {
+			uint64_t word;
 
-		memcpy(&word, src + pos, sizeof(word));
-		sys_write32(word, dest + pos);
-		pos += sizeof(uint32_t);
+			memcpy(&word, buf + pos, sizeof(word));
+			sys_write64(word, xspic_window_addr(base, pos, fixed));
+		}
+	} else {
+		for (; len - pos >= sizeof(uint32_t); pos += sizeof(uint32_t)) {
+			uint32_t word;
+
+			memcpy(&word, buf + pos, sizeof(word));
+			sys_write32(word, xspic_window_addr(base, pos, fixed));
+		}
 	}
 
-	while (pos < len) {
-		sys_write8(src[pos], dest + pos);
-		pos++;
+	for (; pos < len; pos++) {
+		sys_write8(buf[pos], xspic_window_addr(base, pos, fixed));
 	}
 }
 
-#if defined(CONFIG_FLASH_JESD216_API)
 static int xspic_stig_read_data(struct cad_xspi_params *cad_params, uint32_t cmd, off_t offset,
-				uint8_t *buf, size_t len, uint32_t addr_cnt, int io4,
+				uint8_t *buf, size_t len, uint32_t addr_cnt,
+				e_xspic_io_lines addr_io, e_xspic_io_lines data_io,
 				uint32_t dummy)
 {
 	uint32_t cmd_reg[5];
@@ -1177,9 +1185,9 @@ static int xspic_stig_read_data(struct cad_xspi_params *cad_params, uint32_t cmd
 		rd_cmd.dummy_count = XSPI_OCTA_STIG_READ_DUMMY;
 	} else {
 		xspic_cmd_cfg_default(cad_params, &rd_cmd, cmd);
-		rd_cmd.addr_bytes = 3;
-		rd_cmd.addr_mode = io4 ? IO4 : IO1;
-		rd_cmd.data_mode = io4 ? IO4 : IO1;
+		rd_cmd.addr_bytes = addr_cnt;
+		rd_cmd.addr_mode = addr_io;
+		rd_cmd.data_mode = data_io;
 		rd_cmd.dummy_count = dummy;
 	}
 	xspic_encode_stig_read(&rd_cmd, cmd_reg, glue_reg, (uint32_t)offset, (uint32_t)len);
@@ -1194,12 +1202,19 @@ static int xspic_stig_read_data(struct cad_xspi_params *cad_params, uint32_t cmd
 
 	sdma_size = sys_read32(cad_params->reg_base + XSPI_CTRL_SDMA_SIZE);
 	sdma_trd_info = sys_read32(cad_params->reg_base + XSPI_CTRL_SDMA_TRD_INFO);
-	if (sdma_trd_info & XSPI_SDMA_TRD_INFO_DIR) { /* expect read */
+	if (sdma_size != len || (sdma_trd_info & XSPI_SDMA_TRD_INFO_DIR)) {
 		ret = -EIO;
 		goto out;
 	}
 
-	xspic_copy(buf, (void *)cad_params->sdma_base, sdma_size);
+	if (!cad_params->stig_only && IS_ENABLED(CONFIG_SOC_SL2619_M52) &&
+	    cmd == JESD216_CMD_READ_ID && len == JESD216_READ_ID_LEN) {
+		/* Byte loads from the M52 aperture return only the first JEDEC byte. */
+		sys_put_le24(sys_read32(cad_params->sdma_base), buf);
+	} else {
+		xspic_window_read(cad_params->sdma_base, buf, len, cad_params->stig_only,
+				  cad_params->fifo64);
+	}
 	barrier_dsync_fence_full();
 
 	ret = xspic_stig_wait_for_instr_end(cad_params);
@@ -1211,7 +1226,6 @@ out:
 
 	return ret;
 }
-#endif /* CONFIG_FLASH_JESD216_API */
 
 static int xspic_stig_cmd_read_status(struct cad_xspi_params *cad_params,
 				      uint32_t status_reg_length, uint32_t status_cmd,
@@ -1347,6 +1361,51 @@ static int xspic_stig_cmd_write_status(struct cad_xspi_params *cad_params, uint3
 	xspic_trigger_command(cad_params, cmd_reg);
 
 	return xspic_stig_wait_for_instr_end(cad_params);
+}
+
+static void xspic_stig_configure_read(struct cad_xspi_params *params,
+				     const struct flash_cad_xspi_config *config)
+{
+	const uint8_t qe_bit = config->quad_enable_bit;
+	const uint8_t cmd = qe_bit < 8U ? config->quad_read_sr1_command :
+					 config->quad_read_sr2_command;
+	uint32_t status;
+	uint32_t mode;
+	int ret;
+
+	params->current_io = IO1;
+	params->read_dummy = 0;
+	if (!config->quad_mode) {
+		return;
+	}
+
+	if (qe_bit > 15U || cmd == 0U) {
+		LOG_WRN("Invalid quad-enable status configuration");
+		return;
+	}
+
+	ret = xspic_wait_for_idle(params);
+	if (ret < 0) {
+		LOG_WRN("Cannot check quad-enable status (%d)", ret);
+		return;
+	}
+
+	mode = xspic_set_ctrl_work_mode(params, STIG);
+	ret = xspic_stig_cmd_read_status(params, 1, cmd, &status);
+	xspic_set_ctrl_work_mode(params, mode);
+	if (ret < 0) {
+		LOG_WRN("Cannot read quad-enable status (%d)", ret);
+		return;
+	}
+
+	if ((status & BIT(qe_bit % 8U)) == 0U) {
+		LOG_INF("Quad-enable bit is clear, using single-bit reads");
+		return;
+	}
+
+	params->current_io = IO4;
+	params->read_dummy = config->quad_read_dummy;
+	LOG_INF("STIG quad-output reads enabled");
 }
 
 static int xspic_enable_quad_mode(struct cad_xspi_params *cad_params,
@@ -1505,13 +1564,13 @@ static int xspic_stig_cmd_write_data(struct cad_xspi_params *cad_params, struct 
 
 	sdma_size = sys_read32(cad_params->reg_base + XSPI_CTRL_SDMA_SIZE);
 	sdma_trd_info = sys_read32(cad_params->reg_base + XSPI_CTRL_SDMA_TRD_INFO);
-	if ((sdma_trd_info & XSPI_SDMA_TRD_INFO_DIR) == 0) { /* expect write */
+	if (sdma_size != size || !(sdma_trd_info & XSPI_SDMA_TRD_INFO_DIR)) {
 		ret = -EIO;
 		goto out;
 	}
 
-	/* In STIG mode the aperture feeds the FIFO; xfer_addr selects the flash page. */
-	xspic_mmio_write(cad_params->sdma_base, src, sdma_size);
+	xspic_window_write(cad_params->sdma_base, src, size, cad_params->stig_only,
+			   cad_params->fifo64);
 	barrier_dsync_fence_full();
 
 	ret = xspic_stig_wait_for_instr_end(cad_params);
@@ -1521,7 +1580,11 @@ static int xspic_stig_cmd_write_data(struct cad_xspi_params *cad_params, struct 
 
 #if defined(CONFIG_CDNS_XSPI_RWW)
 	/* STIG command transfer is complete; the device internal program continues. */
-	ret = xspic_rww_wait_complete(cad_params, priv, &key);
+	if (cad_params->stig_only) {
+		ret = xspic_poll_for_wip_bit(cad_params);
+	} else {
+		ret = xspic_rww_wait_complete(cad_params, priv, &key);
+	}
 #else
 	ret = xspic_poll_for_wip_bit(cad_params);
 #endif
@@ -1579,7 +1642,11 @@ static int xspic_stig_cmd_erase(struct cad_xspi_params *cad_params, struct flash
 	}
 
 #if defined(CONFIG_CDNS_XSPI_RWW)
-	ret = xspic_rww_wait_complete(cad_params, priv, &key);
+	if (cad_params->stig_only) {
+		ret = xspic_poll_for_wip_bit(cad_params);
+	} else {
+		ret = xspic_rww_wait_complete(cad_params, priv, &key);
+	}
 #else
 	ret = xspic_poll_for_wip_bit(cad_params);
 #endif
@@ -1610,15 +1677,38 @@ static int flash_cad_xspi_read(const struct device *dev, off_t offset, void *dat
 {
 	struct flash_cad_xspi_priv *priv = dev->data;
 	struct cad_xspi_params *cad_params = &priv->params;
-	uint32_t dest = (uint32_t)data;
+	uintptr_t dest = (uintptr_t)data;
 	int ret = 0;
 
-	if ((data == NULL) || (len == 0) || (offset < 0) || (offset + len > cad_params->xip_size)) {
+	if ((data == NULL) || (len == 0) || (offset < 0) || (offset > cad_params->xip_size) ||
+	    (len > cad_params->xip_size - (size_t)offset)) {
 		LOG_ERR("Invalid input parameter for XSPI Read!");
 		return -EINVAL;
 	}
 
 	acquire_device(dev);
+
+	if (cad_params->stig_only) {
+		const bool quad = cad_params->current_io == IO4;
+		const uint8_t opcode = quad ? XSPI_OP_RD_1_1_4 : SPI_NOR_CMD_READ;
+		const e_xspic_io_lines data_io = quad ? IO4 : IO1;
+		uint8_t *buf = data;
+
+		while (len != 0U) {
+			size_t count = MIN(len, SPI_NOR_SECTOR_SIZE);
+
+			ret = xspic_stig_read_data(cad_params, opcode, offset, buf, count,
+						  3U, IO1, data_io, cad_params->read_dummy);
+			if (ret != 0) {
+				break;
+			}
+			buf += count;
+			offset += count;
+			len -= count;
+		}
+		release_device(dev);
+		return ret;
+	}
 
 #ifdef CONFIG_DMA
 	if (priv->dma_dev && (len > DMA_THRESHOLD) && !(len % 4) && !(offset % 4) && !(dest % 4)) {
@@ -1656,7 +1746,7 @@ static int flash_cad_xspi_read(const struct device *dev, off_t offset, void *dat
 #endif /* CONFIG_DMA */
 
 	/* Use direct mode with XIP access */
-	xspic_copy((void *)dest, (void *)(cad_params->xip_base + offset), len);
+	xspic_window_read(cad_params->xip_base + offset, (uint8_t *)dest, len, false, false);
 	barrier_dsync_fence_full();
 
 	release_device(dev);
@@ -1673,7 +1763,8 @@ static int flash_cad_xspi_erase(const struct device *dev, off_t offset, size_t l
 	int ret = 0;
 
 	erase_size = config->pages_layout.pages_size;
-	if ((offset % erase_size) || (offset < 0) || offset + len > cad_params->xip_size) {
+	if (offset < 0 || offset % erase_size || len % erase_size ||
+	    offset > cad_params->xip_size || len > cad_params->xip_size - (size_t)offset) {
 		LOG_ERR("Invalid input parameter for XSPI erase!");
 		return -EINVAL;
 	}
@@ -1683,7 +1774,7 @@ static int flash_cad_xspi_erase(const struct device *dev, off_t offset, size_t l
 
 	while (len > 0) {
 		ret = xspic_stig_cmd_erase(cad_params, priv, offset);
-		if (ret < 0) {
+		if (ret < 0 && !cad_params->stig_only) {
 			if (xspic_try_global_unlock(cad_params) == 0) {
 				ret = xspic_stig_cmd_erase(cad_params, priv, offset);
 			}
@@ -1694,8 +1785,10 @@ static int flash_cad_xspi_erase(const struct device *dev, off_t offset, size_t l
 			break;
 		}
 
-		sys_cache_data_invd_range((void *)(cad_params->xip_base + offset),
-					  erase_size);
+		if (!cad_params->stig_only) {
+			sys_cache_data_invd_range((void *)(cad_params->xip_base + offset),
+						  erase_size);
+		}
 
 		offset += erase_size;
 		if (len < erase_size) {
@@ -1729,7 +1822,7 @@ static int flash_cad_xspi_write(const struct device *dev, off_t offset, const vo
 	acquire_device(dev);
 
 #if defined(CONFIG_DMA) && !defined(CONFIG_CDNS_XSPI_RWW)
-	if (priv->dma_dev && (len > DMA_THRESHOLD) && !(len % 4) && !(offset % 4)) {
+	if (!cad_params->stig_only && priv->dma_dev && (len > DMA_THRESHOLD) && !(len % 4) && !(offset % 4)) {
 		uint32_t mode;
 
 		priv->dma_cfg.head_block = &priv->dma_block;
@@ -1805,7 +1898,7 @@ static int flash_cad_xspi_write(const struct device *dev, off_t offset, const vo
 			(void)xspic_set_ctrl_work_mode(cad_params, mode);
 
 			key = irq_lock();
-			xspic_mmio_write(cad_params->xip_base + offset, src, write_size);
+			xspic_window_write(cad_params->xip_base + offset, src, write_size, false, false);
 			barrier_dsync_fence_full();
 
 			/* Do not permit XIP ISR fetches once the program cycle has started. */
@@ -1835,13 +1928,15 @@ static int flash_cad_xspi_write(const struct device *dev, off_t offset, const vo
 			/* Direct-mode writes update flash behind the XIP mapping, so invalidate
 			 * the destination window before any immediate read-back/verify.
 			 */
-			sys_cache_data_invd_range((void *)(cad_params->xip_base + offset),
+			if (!cad_params->stig_only) {
+				sys_cache_data_invd_range((void *)(cad_params->xip_base + offset),
 						  write_size);
+			}
 
 		} else {
 			/* Use STIG mode */
 			ret = xspic_stig_cmd_write_data(cad_params, priv, offset, src, write_size);
-			if (ret < 0) {
+			if (ret < 0 && !cad_params->stig_only) {
 				if (xspic_try_global_unlock(cad_params) == 0) {
 					ret = xspic_stig_cmd_write_data(cad_params, priv, offset, src,
 								 write_size);
@@ -1853,8 +1948,10 @@ static int flash_cad_xspi_write(const struct device *dev, off_t offset, const vo
 				break;
 			}
 
-			sys_cache_data_invd_range((void *)(cad_params->xip_base + offset),
+			if (!cad_params->stig_only) {
+				sys_cache_data_invd_range((void *)(cad_params->xip_base + offset),
 						  write_size);
+			}
 		}
 
 		len -= write_size;
@@ -1878,7 +1975,7 @@ static int flash_cad_xspi_sfdp_read(const struct device *dev, off_t offset, void
 
 	acquire_device(dev);
 	ret = xspic_stig_read_data(cad_params, JESD216_CMD_READ_SFDP, offset, (uint8_t *)data, len,
-				   3U, 0, 8);
+				   3U, IO1, IO1, 8);
 	release_device(dev);
 
 	return ret;
@@ -1892,7 +1989,7 @@ static int flash_cad_xspi_read_jedec_id(const struct device *dev, uint8_t *id)
 
 	acquire_device(dev);
 	ret = xspic_stig_read_data(cad_params, JESD216_CMD_READ_ID, 0, id, JESD216_READ_ID_LEN,
-				   0U, 0, 0);
+				   0U, IO1, IO1, 0);
 	release_device(dev);
 
 	return ret;
@@ -1932,6 +2029,31 @@ static const struct flash_driver_api flash_cad_xspi_api = {
 #endif /* CONFIG_FLASH_PAGE_LAYOUT */
 };
 
+
+#if defined(CONFIG_RESET)
+static int xspic_reset(const struct flash_cad_xspi_config *config, bool pulse)
+{
+	int ret;
+
+	if (pulse) {
+		for (size_t i = 0; i < config->num_resets; i++) {
+			ret = reset_line_assert_dt(&config->resets[i]);
+			if (ret < 0) {
+				return ret;
+			}
+		}
+		k_busy_wait(10);
+	}
+
+	for (size_t i = 0; i < config->num_resets; i++) {
+		ret = reset_line_deassert_dt(&config->resets[i]);
+		if (ret < 0) {
+			return ret;
+		}
+	}
+	return 0;
+}
+#endif
 
 static int flash_cad_xspi_init(const struct device *dev)
 {
@@ -1993,12 +2115,10 @@ static int flash_cad_xspi_init(const struct device *dev)
 	}
 
 #if defined(CONFIG_RESET)
-	if (config->reset.dev != NULL) {
-		ret = reset_line_deassert_dt(&config->reset);
-		if (ret < 0) {
-			LOG_ERR("Failed to de-assert reset");
-			return ret;
-		}
+	ret = xspic_reset(config, cad_params->stig_only);
+	if (ret < 0) {
+		LOG_ERR("Failed to reset xSPI (%d)", ret);
+		return ret;
 	}
 #endif
 
@@ -2006,6 +2126,14 @@ static int flash_cad_xspi_init(const struct device *dev)
 	if (ret < 0) {
 		LOG_ERR("Failed to initialize PHY (%d)", ret);
 		return ret;
+	}
+
+	if (cad_params->stig_only) {
+		cad_params->fifo64 = (sys_read32(cad_params->reg_base + XSPI_CTRL_FEATURES) &
+				     XSPI_FEATURE_SDMA_WIDTH_64) != 0U;
+		xspic_stig_configure_read(cad_params, config);
+		k_sem_init(&priv->sem, 1, K_SEM_MAX_LIMIT);
+		return 0;
 	}
 
 	if (config->octa_mode) {
@@ -2089,16 +2217,18 @@ static int cadence_xspi_resume_device(const struct device *dev)
 		return ret;
 	}
 #if defined(CONFIG_RESET)
-	if (config->reset.dev != NULL) {
-		ret = reset_line_deassert_dt(&config->reset);
-		if (ret < 0) {
-			return ret;
-		}
+	ret = xspic_reset(config, params->stig_only);
+	if (ret < 0) {
+		return ret;
 	}
 #endif
 	ret = xspic_phy_init(params->reg_base, &config->phy_config);
 	if (ret < 0) {
 		return ret;
+	}
+	if (params->stig_only) {
+		xspic_stig_configure_read(params, config);
+		return 0;
 	}
 	/* The flash remains in its configured bus mode across logic retention.
 	 * Restore the controller read sequence without issuing another mode
@@ -2182,17 +2312,26 @@ static int cadence_xspi_pm_action(const struct device *dev, enum pm_device_actio
 #endif
 
 #if defined(CONFIG_RESET)
-#define RESET_XSPI_CONFIG(n)							\
-	IF_ENABLED(DT_INST_NODE_HAS_PROP(n, resets),				\
-		   (.reset = RESET_DT_SPEC_INST_GET(n),))
+#define XSPI_RESET_SPEC(node_id, prop, idx) RESET_DT_SPEC_GET_BY_IDX(node_id, idx),
+#define RESET_XSPI_DEFINE(n)                                                               \
+	IF_ENABLED(DT_INST_NODE_HAS_PROP(n, resets),                                        \
+		   (static const struct reset_dt_spec xspi_resets_##n[] = {                \
+			    DT_INST_FOREACH_PROP_ELEM(n, resets, XSPI_RESET_SPEC)          \
+		    };))
+#define RESET_XSPI_CONFIG(n)                                                               \
+	IF_ENABLED(DT_INST_NODE_HAS_PROP(n, resets),                                        \
+		   (.resets = xspi_resets_##n, .num_resets = ARRAY_SIZE(xspi_resets_##n),))
 #else
+#define RESET_XSPI_DEFINE(n)
 #define RESET_XSPI_CONFIG(n)
 #endif
+
+#define XSPI_FLASH_SIZE(n) DT_INST_PROP_OR(n, size, (DT_INST_REG_SIZE_BY_IDX(n, 1) * 8)) / 8
 
 #if CONFIG_FLASH_PAGE_LAYOUT
 #define PAGE_LAYOUT(n)                                                                             \
 	.pages_layout = {                                                                          \
-		.pages_count = DT_INST_REG_SIZE_BY_IDX(n, 1) / DT_INST_PROP(n, erase_block_size),  \
+		.pages_count = XSPI_FLASH_SIZE(n) / DT_INST_PROP(n, erase_block_size),  \
 		.pages_size = DT_INST_PROP(n, erase_block_size),                                   \
 	},
 #else
@@ -2250,11 +2389,19 @@ static int cadence_xspi_pm_action(const struct device *dev, enum pm_device_actio
 		     DT_INST_PROP(inst, cdns_sdma_window_offset) <=                               \
 			     DT_INST_REG_SIZE_BY_NAME(inst, xspi_xip) - SPI_NOR_PAGE_SIZE,         \
 		     "XSPI SDMA window must fit in the XIP aperture");                             \
+	BUILD_ASSERT(!DT_INST_PROP(inst, stig_only) ||                                             \
+		     (!DT_INST_PROP(inst, use_direct_mode) &&                                    \
+		      DT_INST_ENUM_IDX_OR(inst, io_mode, 0) < 2 &&                              \
+		      DT_INST_NODE_HAS_PROP(inst, size) &&                                      \
+		      XSPI_FLASH_SIZE(inst) <= 0x1000000),                                      \
+		     "STIG-only mode requires single or quad SPI and a 24-bit flash size");         \
+	RESET_XSPI_DEFINE(inst);                                                            \
 	PINCTRL_XSPI_DEFINE(inst);                                                              \
 	XSPI_PM_DEVICE_DEFINE(inst);                                                           \
 	static struct flash_cad_xspi_priv flash_cad_xspi_priv_##inst = {                           \
 		.params = {                                                                        \
-			.xip_size = DT_INST_REG_SIZE_BY_IDX(inst, 1),                              \
+			.xip_size = XSPI_FLASH_SIZE(inst),						\
+			.stig_only = DT_INST_PROP(inst, stig_only),                              \
 		},                                                                                 \
 		DMA_XSPI_CONFIG(inst)                                                              \
 	};                                                                                         \
@@ -2274,7 +2421,8 @@ static int cadence_xspi_pm_action(const struct device *dev, enum pm_device_actio
 		.octa_mode = DT_INST_ENUM_IDX_OR(inst, io_mode, 0) == 2,                       \
 		.sdma_window_offset = DT_INST_PROP(inst, cdns_sdma_window_offset),                 \
 		.stig_chip_select = DT_INST_PROP_OR(inst, stig_chip_select, 0),                    \
-		.quad_read_dummy = DT_INST_PROP_OR(inst, quad_read_dummy, 6),                       \
+		.quad_read_dummy = DT_INST_PROP_OR(inst, quad_read_dummy,                                     \
+						 DT_INST_PROP(inst, stig_only) ? 8 : 6),                       \
 		.quad_enable_command = DT_INST_PROP_OR(inst, quad_enable_command, 0),               \
 		.quad_enable_bit = DT_INST_PROP_OR(inst, quad_enable_bit, 6),                       \
 		.quad_read_sr1_command = DT_INST_PROP_OR(inst, quad_read_sr1_command, 5),           \

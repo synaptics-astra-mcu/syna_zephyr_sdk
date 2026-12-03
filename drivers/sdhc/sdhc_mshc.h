@@ -19,8 +19,10 @@ struct dwc_mshc_vendor_quirks {
 
 #include "sdhc_mshc_vendor_quirks.h"
 
-#define SDHC_MSHC_VENDOR_QUIRK_GET(n)								\
-	COND_CODE_1(DT_INST_NODE_HAS_COMPAT(n, syna_sl261x_emmc),				\
-		    (&dwc_mshc_vendor_quirks_##n), (NULL))
+#define SDHC_MSHC_VENDOR_QUIRK_GET(n) \
+	COND_CODE_1(DT_INST_NODE_HAS_COMPAT(n, syna_sl261x_a55_sd), \
+		    (&klamath_sd_quirks_##n), \
+		    (COND_CODE_1(DT_INST_NODE_HAS_COMPAT(n, syna_sl261x_emmc), \
+			(&dwc_mshc_vendor_quirks_##n), (NULL))))
 
 #endif /* ZEPHYR_DRIVERS_SDHC_MSHC_H */
