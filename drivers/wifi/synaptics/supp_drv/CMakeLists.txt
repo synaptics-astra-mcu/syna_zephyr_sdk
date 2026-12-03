@@ -37,10 +37,8 @@ if(CONFIG_WIFI_BUILD_DEVEL)
     endif()
 else()
     set(MHD_BASE ${ZEPHYR_BASE}/../zephyr_srsdk/modules/hal_synaptics/wifi)
-    zephyr_library_include_directories(
-	${MHD_BASE}/include
-    )
-    zephyr_library_link_libraries(${MHD_BASE}/lib/libmhd_lib.a)
+    include("${MHD_BASE}/mhd_package.cmake")
+    zephyr_library_link_libraries(mhd_lib)
     zephyr_library_link_libraries(con_boot)
 
 endif()

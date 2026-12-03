@@ -24,6 +24,19 @@
             ((const uint8_t *)(ea))[4], \
             ((const uint8_t *)(ea))[5]
 
+static void adap_clear_pending_assoc_ies(struct drv_assoc_info *assoc_info)
+{
+    os_free((void *)assoc_info->req_ies);
+    os_free((void *)assoc_info->resp_ies);
+    os_free((void *)assoc_info->beacon_ies);
+    assoc_info->req_ies = NULL;
+    assoc_info->req_ies_len = 0;
+    assoc_info->resp_ies = NULL;
+    assoc_info->resp_ies_len = 0;
+    assoc_info->beacon_ies = NULL;
+    assoc_info->beacon_ies_len = 0;
+}
+
 static void adap_upsert_scan_result_from_fw_bss(mhd_ifidx_t interface,
                                                 const mhd_wifi_bss_info_update_t *bss_upd,
                                                 unsigned int frequency)
@@ -45,6 +58,7 @@ static void adap_upsert_scan_result_from_fw_bss(mhd_ifidx_t interface,
     os_memcpy(scan_res->bssid, bss_upd->bssid.octet, ETH_ALEN);
     scan_res->ie_len = bss_upd->ies_len;
     scan_res->beacon_ie_len = 0;
+    scan_res->caps = bss_upd->capability;
     scan_res->level = bss_upd->rssi;
     os_memcpy((uint8_t *)(scan_res + 1), bss_upd->ies, bss_upd->ies_len);
     scan_res->freq = frequency ? (int)frequency : assoc_state->assoc_info.freq;
@@ -390,6 +404,7 @@ static void supplicant_mhd_event_cb(uint32_t event,
             drv_deauth_info_t *dinfo = os_zalloc(sizeof(*dinfo));
             sup_adap_msg_t msg;
 
+            adap_clear_pending_assoc_ies(assoc_info);
             if (!dinfo) {
                 wpa_printf(MSG_WARNING,
                            "Adaptor: alloc drv_deauth_info_t failed (WLC_E_DISASSOC_IND)");
@@ -427,13 +442,6 @@ static void supplicant_mhd_event_cb(uint32_t event,
                     os_free((void *)dinfo->addr);
                 os_free(dinfo);
             }
-
-            /* Free any pending store of assoc_info */
-            if (assoc_info->req_ies)
-                os_free((void *)assoc_info->req_ies);
-            if (assoc_info->resp_ies)
-                os_free((void *)assoc_info->resp_ies);
-            assoc_info->req_ies = assoc_info->resp_ies = NULL;
         }
         break;
     case WLC_E_ASSOC_IND:
@@ -598,6 +606,7 @@ static void supplicant_mhd_event_cb(uint32_t event,
             drv_deauth_info_t *dinfo = os_zalloc(sizeof(*dinfo));
             sup_adap_msg_t msg;
 
+            adap_clear_pending_assoc_ies(assoc_info);
             if (!dinfo) {
                 wpa_printf(MSG_WARNING,
                            "Adaptor: alloc drv_deauth_info_t failed (WLC_E_DEAUTH_IND)");
@@ -642,13 +651,6 @@ static void supplicant_mhd_event_cb(uint32_t event,
                     os_free((void *)dinfo->addr);
                 os_free(dinfo);
             }
-
-            /* Free any pending store of assoc_info */
-            if (assoc_info->req_ies)
-                os_free((void *)assoc_info->req_ies);
-            if (assoc_info->resp_ies)
-                os_free((void *)assoc_info->resp_ies);
-            assoc_info->req_ies = assoc_info->resp_ies = NULL;
         }
         break;
     case WLC_E_REASSOC:
@@ -707,6 +709,8 @@ static void supplicant_mhd_event_cb(uint32_t event,
               drv_assoc->req_ies_len = assoc_info->req_ies_len;
               drv_assoc->resp_ies = assoc_info->resp_ies;
               drv_assoc->resp_ies_len = assoc_info->resp_ies_len;
+              drv_assoc->beacon_ies = assoc_info->beacon_ies;
+              drv_assoc->beacon_ies_len = assoc_info->beacon_ies_len;
               assoc_state->assoc_indicated = 1;
 
               assoc_info->addr = NULL;
@@ -714,6 +718,8 @@ static void supplicant_mhd_event_cb(uint32_t event,
               assoc_info->req_ies_len = 0;
               assoc_info->resp_ies = NULL;
               assoc_info->resp_ies_len = 0;
+              assoc_info->beacon_ies = NULL;
+              assoc_info->beacon_ies_len = 0;
               assoc_info->reassoc = 0;
             if (sup_adap_send_supp_msg(&msg) != 0) {
                 os_free((void *)drv_assoc->addr);
@@ -721,6 +727,7 @@ static void supplicant_mhd_event_cb(uint32_t event,
                 drv_assoc->req_ies = NULL;
                 os_free((void *)drv_assoc->resp_ies);
                 drv_assoc->resp_ies = NULL;
+                os_free((void *)drv_assoc->beacon_ies);
                 os_free(drv_assoc);
                   assoc_state->assoc_indicated = 0;
             }

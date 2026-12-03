@@ -132,6 +132,10 @@ int32_t handle_event_assoc(struct driver_syna_data *drv, drv_syna_msg_t *drv_msg
             assoc_info->resp_ies_len = drv_assoc_info->resp_ies_len;
             assoc_info->resp_ies = drv_assoc_info->resp_ies;
     }
+    if (drv_assoc_info->beacon_ies) {
+            assoc_info->beacon_ies_len = drv_assoc_info->beacon_ies_len;
+            assoc_info->beacon_ies = drv_assoc_info->beacon_ies;
+    }
 
     assoc_info->freq = drv_assoc_info->freq;
     if (drv_assoc_info->freq > 0)
@@ -154,6 +158,7 @@ int32_t handle_event_assoc(struct driver_syna_data *drv, drv_syna_msg_t *drv_msg
     drv_assoc_info->req_ies = NULL;
     os_free((void *)drv_assoc_info->resp_ies);
     drv_assoc_info->resp_ies = NULL;
+    os_free((void *)drv_assoc_info->beacon_ies);
     os_free(drv_assoc_info);
 
     start_eapol();

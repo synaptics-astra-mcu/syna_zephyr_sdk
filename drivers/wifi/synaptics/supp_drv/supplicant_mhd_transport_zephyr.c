@@ -16,14 +16,6 @@
 #include "supplicant_mhd_transport_zephyr.h"
 #include "common/wpa_common.h"
 
-#ifndef WL_CHANSPEC_BAND_MASK
-#define WL_CHANSPEC_BAND_MASK      0xc000
-#endif
-
-#ifndef WL_CHANSPEC_BAND_SHIFT
-#define WL_CHANSPEC_BAND_SHIFT     14
-#endif
-
 static driver_syna_data_t *zephyr_drv[MHD_MAX_INTERFACES];
 static bool zephyr_scan_results_initialized;
 static struct net_if *zephyr_scan_iface;
@@ -281,8 +273,10 @@ bool sup_adap_transport_handle_zephyr_scan_event(void *data, uint32_t status)
 
     if (status == HOST_SCAN_INCOMPLETE && bi) {
         struct wifi_scan_result result = {0};
-        chanspec_band_t band =
-            (chanspec_band_t)(CHSPEC_BAND(bi->chanspec) >> WL_CHANSPEC_BAND_SHIFT);
+        mhd_chandef_t chandef;
+
+        if (mhd_chspec_to_chandef(bi->chanspec, &chandef) != MHD_SUCCESS)
+            return true;
 
         for (size_t index = 0; index < zephyr_scan_seen_count; index++) {
             if (os_memcmp(zephyr_scan_seen_bssids[index], &bi->BSSID,
@@ -298,8 +292,8 @@ bool sup_adap_transport_handle_zephyr_scan_event(void *data, uint32_t status)
 
         result.ssid_length = MIN(bi->SSID_len, WIFI_SSID_MAX_LEN);
         os_memcpy(result.ssid, bi->SSID, result.ssid_length);
-        result.channel = mhd_chspec_primary20_chan(bi->chanspec);
-        switch (band) {
+        result.channel = chandef.primary_chan;
+        switch (chandef.band) {
         case MHD_CHANSPEC_BAND_2G:
             result.band = WIFI_FREQ_BAND_2_4_GHZ;
             break;

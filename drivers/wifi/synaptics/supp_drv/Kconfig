@@ -8,3 +8,12 @@ config WIFI_BUILD_DEVEL
 	  Original HAL assets are saved there in .supp_drv_backup and restored
 	  when disabled, together with linking the prebuilt HAL MHD library.
 	  WLAN_SECURE_BOOT selects rtecdc.pkg instead of rtecdc.bin.
+
+# Load the same MHD-owned definition for source and package consumers.
+if WIFI_BUILD_DEVEL
+orsource "mhd/Kconfig"
+endif
+
+if !WIFI_BUILD_DEVEL
+osource "$(ZEPHYR_BASE)/../zephyr_srsdk/modules/hal_synaptics/wifi/Kconfig"
+endif

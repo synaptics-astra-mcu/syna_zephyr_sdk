@@ -124,6 +124,7 @@ int drv_syna_assoc(void *priv, struct wpa_driver_associate_params *params);
 int drv_syna_set_key(void *priv, struct wpa_driver_set_key_params *params);
 int drv_syna_deauth(void *priv, const u8 *addr, u16 reason_code);
 int drv_syna_get_capa(void *priv, struct wpa_driver_capa *capa);
+int drv_syna_get_sta_mlo_info(void *priv, struct driver_sta_mlo_info *mlo_info);
 int drv_syna_set_supp_port(void *priv, int authorized);
 int drv_syna_process_msg(struct driver_syna_data *drv, drv_syna_msg_t *drv_msg);
 int drv_syna_send_mlme(void *priv, const u8 *data, size_t data_len,

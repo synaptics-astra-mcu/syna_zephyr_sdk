@@ -144,27 +144,6 @@ static int zep_syna_get_scan_results(void *priv)
 	return 0;
 }
 
-static int zep_syna_set_key(void *priv, const unsigned char *ifname,
-							enum wpa_alg alg, const unsigned char *addr,
-							int key_idx, int set_tx, const unsigned char *seq,
-							size_t seq_len, const unsigned char *key,
-							size_t key_len, enum key_flag key_flag)
-{
-	struct wpa_driver_set_key_params params = {
-		.ifname = ifname,
-		.alg = alg,
-		.addr = addr,
-		.key_idx = key_idx,
-		.set_tx = set_tx,
-		.seq = seq,
-		.seq_len = seq_len,
-		.key = key,
-		.key_len = key_len,
-		.key_flag = key_flag,
-	};
-	return drv_syna_set_key(priv, &params);
-}
-
 static int zep_syna_deauthenticate(void *priv, const char *addr,
 								   unsigned short reason_code)
 {
@@ -469,10 +448,11 @@ static const struct zep_wpa_supp_dev_ops syna_wifi_drv_ops = {
 	.get_conn_info = zep_syna_get_conn_info,
 	.send_mlme = zep_syna_send_mlme,
 	.send_external_auth_status = drv_syna_sta_external_auth,
-	.set_key = zep_syna_set_key,
+	.set_key_ext = drv_syna_set_key,
 	.set_supp_port = zep_syna_set_supp_port,
 	.register_frame = zep_syna_register_frame,
 	.get_capa = drv_syna_get_capa,
+	.get_sta_mlo_info = drv_syna_get_sta_mlo_info,
 	.get_hw_feature_data = zep_syna_get_hw_feature_data,
 #ifdef CONFIG_WIFI_NM_HOSTAPD_AP
 	.hapd_init = zep_syna_hapd_init,

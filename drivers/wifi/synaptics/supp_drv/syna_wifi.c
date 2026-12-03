@@ -2132,9 +2132,16 @@ int drv_syna_set_key(void *priv, struct wpa_driver_set_key_params *params)
     driver_syna_data_t *drv = priv;
     sup_adap_msg_t msg;
     mhd_wifi_key_params_t *kparams;
+    u8 *extra;
     if (!drv || !params)
         return -1;
     int deleting = (params->alg == WPA_ALG_NONE);
+
+    if (!deleting && (params->seq_len > UINT8_MAX ||
+                     (params->seq_len && !params->seq))) {
+        SYNA_DRV_LOG(MSG_ERROR, "set_key invalid sequence");
+        return -1;
+    }
 
     int is_pairwise = 0;
     const u8 *addr = params->addr;
@@ -2172,12 +2179,14 @@ int drv_syna_set_key(void *priv, struct wpa_driver_set_key_params *params)
     msg.type = SUP_ADAP_CMD_NEW_KEY;
     msg.drv_priv = drv;
     msg.ifidx = drv->mhd_int;
-    msg.msg = os_zalloc(sizeof(mhd_wifi_key_params_t));
+    msg.msg = os_zalloc(sizeof(mhd_wifi_key_params_t) + sizeof(mhd_mac_t) +
+                       (deleting ? 0 : params->seq_len));
     if (!msg.msg) {
         SYNA_DRV_LOG(MSG_ERROR, "%s alloc failed", __func__);
         return -1;
     }
     kparams = msg.msg;
+    extra = (u8 *)(kparams + 1);
     if (!deleting) {
         kparams->key = os_zalloc(params->key_len);
         if (!kparams->key) {
@@ -2196,14 +2205,15 @@ int drv_syna_set_key(void *priv, struct wpa_driver_set_key_params *params)
     kparams->key_index = (uint8_t) params->key_idx;
     kparams->set_tx = (uint8_t) params->set_tx;
     kparams->is_pairwise = (uint8_t) is_pairwise;
-    if (!deleting && params->seq && params->seq_len) {
-        kparams->seq = params->seq;
-        kparams->seq_len = (uint8_t) params->seq_len;
-    }
     if (is_pairwise && addr) {
-        static mhd_mac_t peer;
-        os_memcpy(peer.octet, addr, ETH_ALEN);
-        kparams->peer_mac = &peer;
+        os_memcpy(extra, addr, ETH_ALEN);
+        kparams->peer_mac = (const mhd_mac_t *)extra;
+        extra += sizeof(mhd_mac_t);
+    }
+    if (!deleting && params->seq && params->seq_len) {
+        os_memcpy(extra, params->seq, params->seq_len);
+        kparams->seq = extra;
+        kparams->seq_len = (uint8_t) params->seq_len;
     }
     kparams->interface = drv->mhd_int;
     kparams->link_id  = params->link_id;
@@ -3121,24 +3131,27 @@ int drv_syna_set_supp_port(void *priv, int authorized)
        return 0;
 }
 
-#ifndef ZEPHYR_OS
-static int drv_syna_get_sta_mlo_info(void *priv, struct driver_sta_mlo_info *mlo_info)
+int drv_syna_get_sta_mlo_info(void *priv, struct driver_sta_mlo_info *mlo_info)
 {
     driver_syna_data_t *drv = priv;
     mhd_sta_mlo_info_t info;
     mhd_result_t rc;
     int i;
+    int assoc_link_id = -1;
 
-    if (!drv || !mlo_info)
+    if (!drv || !mlo_info) {
+        SYNA_DRV_LOG(MSG_ERROR, "%s invalid arguments", __func__);
         return -1;
+    }
 
     os_memset(mlo_info, 0, sizeof(*mlo_info));
+    if (!(drv->capa.flags2 & WPA_DRIVER_FLAGS2_MLO))
+        return 0;
 
     rc = mhd_wifi_api_get_sta_mlo_info(drv->mhd_int, &info);
     if (rc != MHD_SUCCESS) {
-        /* Non-MLO association or query failed: return zeroed struct (valid_links=0). */
-        SYNA_DRV_LOG(MSG_DEBUG, "drv_syna_get_sta_mlo_info: not MLO or query failed (rc=%d)", (int)rc);
-        return 0;
+        SYNA_DRV_LOG(MSG_ERROR, "%s query failed (rc=%d)", __func__, (int)rc);
+        return -1;
     }
 
     if (!info.valid_links) {
@@ -3146,14 +3159,35 @@ static int drv_syna_get_sta_mlo_info(void *priv, struct driver_sta_mlo_info *mlo
         return 0;
     }
 
+    if (is_zero_ether_addr(info.ap_mld_addr.octet) ||
+        is_multicast_ether_addr(info.ap_mld_addr.octet)) {
+        SYNA_DRV_LOG(MSG_ERROR, "%s invalid AP MLD address", __func__);
+        return -1;
+    }
+    for_each_link(info.valid_links, i) {
+        if (i >= ARRAY_SIZE(info.links) ||
+            i >= ARRAY_SIZE(mlo_info->links) ||
+            is_zero_ether_addr(info.links[i].bssid.octet) ||
+            is_multicast_ether_addr(info.links[i].bssid.octet) ||
+            is_zero_ether_addr(info.links[i].addr.octet) ||
+            is_multicast_ether_addr(info.links[i].addr.octet)) {
+            SYNA_DRV_LOG(MSG_ERROR, "%s invalid MLO link %d", __func__, i);
+            return -1;
+        }
+        if (ether_addr_equal(drv->bssid, info.links[i].bssid.octet))
+            assoc_link_id = i;
+    }
+    if (assoc_link_id < 0) {
+        SYNA_DRV_LOG(MSG_ERROR, "%s association BSSID not in MLO links", __func__);
+        return -1;
+    }
+
     mlo_info->valid_links   = info.valid_links;
-    mlo_info->req_links     = info.valid_links; /* for this driver req == accepted */
-    mlo_info->assoc_link_id = info.assoc_link_id;
+    mlo_info->req_links     = info.valid_links; /* Firmware reports accepted links only. */
+    mlo_info->assoc_link_id = assoc_link_id;
     os_memcpy(mlo_info->ap_mld_addr, info.ap_mld_addr.octet, ETH_ALEN);
 
     for_each_link(info.valid_links, i) {
-        if (i >= ARRAY_SIZE(info.links))
-            break;
         os_memcpy(mlo_info->links[i].bssid, info.links[i].bssid.octet, ETH_ALEN);
         os_memcpy(mlo_info->links[i].addr,  info.links[i].addr.octet,  ETH_ALEN);
         mlo_info->links[i].freq = info.links[i].freq;
@@ -3170,7 +3204,6 @@ static int drv_syna_get_sta_mlo_info(void *priv, struct driver_sta_mlo_info *mlo
         MAC2STR(mlo_info->ap_mld_addr));
     return 0;
 }
-#endif
 
 #ifndef ZEPHYR_OS
 /* Newer hostap revisions also request a country-code output. */

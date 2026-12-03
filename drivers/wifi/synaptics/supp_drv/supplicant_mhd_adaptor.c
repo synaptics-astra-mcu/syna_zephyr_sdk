@@ -26,21 +26,6 @@
 #include "syna_wifi_sc_filter.h"
 #include "supp_drv_platform_headers.h"
 
-/* Minimal WL chanspec Macros for chanspec parsing
- * TODO: Replace with MHD macros once we have a common header that exposes these
- */
-#ifndef WL_CHANSPEC_BAND_MASK
-#define WL_CHANSPEC_BAND_MASK      0xc000
-#endif
-#ifndef WL_CHANSPEC_BAND_SHIFT
-#define WL_CHANSPEC_BAND_SHIFT         14
-#endif
-#ifndef WL_CHANSPEC_BW_MASK
-#define WL_CHANSPEC_BW_MASK        0x3800
-#endif
-#ifndef WL_CHANSPEC_BW_SHIFT
-#define WL_CHANSPEC_BW_SHIFT           11
-#endif
 /* Fallback definitions in case mhd_events.h is not exposing these due to
  * compile-time condition differences between supplicant and MHD cores.
  */
@@ -547,7 +532,10 @@ static void sup_adap_scan_cb(mhd_ifidx_t ifidx, wl_bss_info_t *bi,
             return;
         if (!bi) return;
 
-        chanspec_band_t band = (chanspec_band_t)(CHSPEC_BAND(bi->chanspec) >> WL_CHANSPEC_BAND_SHIFT);
+        mhd_chandef_t chandef;
+        if (mhd_chspec_to_chandef(bi->chanspec, &chandef) != MHD_SUCCESS)
+            return;
+        chanspec_band_t band = chandef.band;
         size_t ssid_len = (size_t)MIN(bi->SSID_len, sizeof(bi->SSID));
 
         if (syna_sc_filter_entry(bi, band) == SC_FILTER_DISCARD)
@@ -566,10 +554,8 @@ static void sup_adap_scan_cb(mhd_ifidx_t ifidx, wl_bss_info_t *bi,
         }
         os_memcpy(scan_res->bssid, &bi->BSSID, ETH_ALEN);
 
-        uint16_t primary_chan = mhd_chspec_primary20_chan(bi->chanspec);
-        chanspec_bw_t bw = (chanspec_bw_t)(CHSPEC_BW(bi->chanspec) >> WL_CHANSPEC_BW_SHIFT);
-        scan_res->freq = mhd_channel_to_frequency(primary_chan, band);
-        scan_res->max_cw = map_chanspec_bw_to_chan_width(bw);
+        scan_res->freq = mhd_channel_to_frequency(chandef.primary_chan, band);
+        scan_res->max_cw = map_chanspec_bw_to_chan_width(chandef.bw);
         scan_res->beacon_int = (u16)bi->beacon_period;
         scan_res->caps = (u16)bi->capability;
         scan_res->level = bi->RSSI;
