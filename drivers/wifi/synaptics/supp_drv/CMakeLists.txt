@@ -43,12 +43,11 @@ else()
 
 endif()
 
-if(CONFIG_SOC_SRW1500 AND CONFIG_WIFI_ENABLED)
-    # The SoC image generator consumes this fixed HAL directory. Preserve its
-    # original assets across pristine builds and development/release switches.
+if(CONFIG_SOC_SRW1500 AND CONFIG_WIFI_ENABLED AND CONFIG_WIFI_BUILD_DEVEL)
+    # Image generation consumes this fixed HAL directory. Source builds replace
+    # its WLAN assets directly; package builds use their installed assets.
     set(_wlan_hal "${ZEPHYR_BASE}/../zephyr_srsdk/modules/hal_synaptics/wifi/lib/syn765x")
     set(_wlan_source "${CMAKE_CURRENT_SOURCE_DIR}/mhd/lib/srw1500")
-    set(_wlan_backup "${_wlan_hal}/.supp_drv_backup")
     set(_wlan_files nvram.txt master.clm_blob)
     if(CONFIG_WLAN_SECURE_BOOT)
         list(APPEND _wlan_files rtecdc.pkg)
@@ -56,7 +55,7 @@ if(CONFIG_SOC_SRW1500 AND CONFIG_WIFI_ENABLED)
         list(APPEND _wlan_files rtecdc.bin)
     endif()
 
-    if(CONFIG_WIFI_BUILD_DEVEL AND NOT EXISTS "${_wlan_source}/.git")
+    if(NOT EXISTS "${_wlan_source}/.git")
         find_package(Git REQUIRED)
         message(STATUS "Initializing MHD WLAN resource submodule")
         execute_process(
@@ -71,42 +70,16 @@ if(CONFIG_SOC_SRW1500 AND CONFIG_WIFI_ENABLED)
         endif()
     endif()
 
-    # Include previously staged files for restoration when changing modes.
-    set(_wlan_managed_files rtecdc.bin rtecdc.pkg nvram.txt master.clm_blob)
-
-    # Validate the entire set before replacing any files. A hash records the last
-    # staged version, so subsequent configuration preserves manual HAL edits.
-    foreach(_wlan_file IN LISTS _wlan_managed_files)
-        if(CONFIG_WIFI_BUILD_DEVEL AND _wlan_file IN_LIST _wlan_files AND NOT EXISTS "${_wlan_source}/${_wlan_file}")
+    # Validate all inputs before replacing any HAL asset.
+    foreach(_wlan_file IN LISTS _wlan_files)
+        if(NOT EXISTS "${_wlan_source}/${_wlan_file}")
             message(FATAL_ERROR "Missing MHD WLAN asset ${_wlan_source}/${_wlan_file}; initialize the MHD lib/srw1500 submodule")
-        endif()
-        if(EXISTS "${_wlan_backup}/${_wlan_file}.sha256")
-            file(READ "${_wlan_backup}/${_wlan_file}.sha256" _wlan_staged_hash)
-            file(SHA256 "${_wlan_hal}/${_wlan_file}" _wlan_current_hash)
-            if(NOT _wlan_current_hash STREQUAL _wlan_staged_hash)
-                message(FATAL_ERROR "HAL WLAN asset ${_wlan_file} changed after staging; preserve the local edit before reconfiguring")
-            endif()
-        elseif(CONFIG_WIFI_BUILD_DEVEL AND _wlan_file IN_LIST _wlan_files AND NOT EXISTS "${_wlan_hal}/${_wlan_file}")
-            message(FATAL_ERROR "Missing original HAL WLAN asset ${_wlan_hal}/${_wlan_file}")
         endif()
     endforeach()
 
-    foreach(_wlan_file IN LISTS _wlan_managed_files)
-        if(CONFIG_WIFI_BUILD_DEVEL AND _wlan_file IN_LIST _wlan_files)
-            file(MAKE_DIRECTORY "${_wlan_backup}")
-            if(NOT EXISTS "${_wlan_backup}/${_wlan_file}.sha256")
-                file(COPY_FILE "${_wlan_hal}/${_wlan_file}"
-                    "${_wlan_backup}/${_wlan_file}" ONLY_IF_DIFFERENT)
-            endif()
-            configure_file("${_wlan_source}/${_wlan_file}"
-                "${_wlan_hal}/${_wlan_file}" COPYONLY)
-            file(SHA256 "${_wlan_hal}/${_wlan_file}" _wlan_staged_hash)
-            file(WRITE "${_wlan_backup}/${_wlan_file}.sha256" "${_wlan_staged_hash}")
-        elseif(EXISTS "${_wlan_backup}/${_wlan_file}.sha256")
-            file(COPY_FILE "${_wlan_backup}/${_wlan_file}"
-                "${_wlan_hal}/${_wlan_file}" ONLY_IF_DIFFERENT)
-            file(REMOVE "${_wlan_backup}/${_wlan_file}.sha256")
-        endif()
+    foreach(_wlan_file IN LISTS _wlan_files)
+        configure_file("${_wlan_source}/${_wlan_file}"
+            "${_wlan_hal}/${_wlan_file}" COPYONLY)
     endforeach()
 endif()
 
