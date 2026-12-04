@@ -9,23 +9,23 @@ baseband, and radio, plus integrated Bluetooth 6.0 and an 802.15.4 radio.
 It is purpose-built for intelligent IoT systems that demand real-time inference,
 low-latency responsiveness, and advanced wireless connectivity.
 
-The Astra Machina Micro SRW1500 Evaluation Platform Kit features the
-following key components:
-
-* Arm Cortex-M52 running at 192 MHz with Arm Helium vector extensions, 1 MB SRAM
-* Integrated Arm Ethos-U55 running at 192 MHz, with a 50 GOPS NPU for
-  efficient on-device AI inference
-* Embedded security architecture including Arm TrustZone®, AES, SAU, and MPU
-* Comprehensive peripherals: SDIO, SPI, UART, I²C, PDM, ADC, DAC, PWM, and USB
-* Wireless Connectivity: Tri-band 1x1 Wi-Fi 7 (2.4/5/6 GHz) operation: STA mode, Secure Boot, WPA2, WPA3, Wi-Fi 7 basic zperf traffic
-* Synaptics Smart Co-Ex™ technology for optimized 2.4 GHz Wi-Fi and
-  Bluetooth coexistence
-* Supports FreeRTOS and Zephyr operating systems
-
 Supported Features
 ==================
 
 .. zephyr:board-supported-hw::
+
+The Astra SRW1500 Evaluation Platform Kit has the
+following key features:
+
+* Arm Cortex-M52 with Arm Helium vector extensions, 1 MB SRAM
+* Integrated Arm Ethos-U55, with a 50 GOPS NPU for efficient on-device AI inference
+* Embedded security architecture including Arm TrustZone®, AES, SAU, and MPU
+* Comprehensive peripherals: SDIO, SPI, UART, I²C, PDM, ADC, DAC, PWM, and USB
+* Wireless Connectivity: Tri-band 1x1 Wi-Fi 7 (2.4/5/6 GHz) operation: STA mode,
+  SoftAP mode, Secure Boot, WPA2, WPA3, Wi-Fi 7 zperf traffic, 11k, WPS (client)
+* Synaptics Smart Co-Ex™ technology for optimized 2.4 GHz Wi-Fi and
+  Bluetooth coexistence
+* Supports FreeRTOS and Zephyr operating systems
 
 Hardware Peripherals
 --------------------
@@ -201,3 +201,11 @@ Wi-Fi Setup
 
 For Wi-Fi build instructions and shell commands, see the `SRW1500 Wi-Fi Setup
 Guide </samples/net/wifi/shell/README_SRW1500.rst>`_.
+
+Known Limitations
+=================
+- Wi-Fi SoftAP support currently limited HE mode. EHT mode support is in evaluation.
+- Wi-Fi CSI support will be introduced in the upcoming releases.
+- Production ready software will be available in early Q2 2027. 
+- Intermediate Releases will be provided periodically based on new bug-fixes, 
+  enhancements and optimizations.
